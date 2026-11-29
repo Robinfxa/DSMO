@@ -346,6 +346,17 @@ export function createMockLocal(userSkills: Map<string, Record<string, string>> 
       case 'engine.setAutoStart':
         engine.autoStart = p.value === true;
         return null;
+      case 'engine.repair':
+        await runEngine('stopped');
+        engine.phase = 'installing';
+        engine.progress = { step: 'extract', done: 0, total: 2 };
+        await wait(500);
+        engine.progress = { step: 'extract', done: 2, total: 2 };
+        engine.progress = null;
+        engine.phase = 'installed';
+        log('[dsh-app] repairing engine files done');
+        await runEngine('running');
+        return null;
       case 'engine.reset':
         engine.phase = 'installing';
         engine.progress = { step: '解压运行时', done: 0, total: 3 };

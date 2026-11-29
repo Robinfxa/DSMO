@@ -55,6 +55,7 @@ App → 页面   window.__apiDemo.reply(id, ok, value)
 | `phone.get` / `acceptDisclosure` / `setEnabled` / `openAccessibility` / `testScreen` / `stopTask` | 视方法 | 手机操控；`setEnabled` 返回 `{ok, restarting}`（开关会重启引擎） |
 | `engine.status`（第 4 轮加的字段） | — | 另有 `failure`（dsh-Go 的故障卡片：`title`、`body`、`detail`、`culprits`、`primary`、`secondary`，文字由 dsh-Go 给出）、`safe {on, probation, reason, auto}`、`startupFailure`、`loopback`（本机引擎的 127.0.0.1 地址，账号登录的回调用） |
 | `engine.recover` | `{action:'retry'|'startNormal'|'leaveSafe'|'enterSafe'|'restoreLkg'|'dismiss', moveAside?}` | 故障卡片和安全模式卡片的按钮，走 dsh-Go 的 EngineControl；确认框在网页里 |
+| `engine.repair` | — | 修复引擎文件（原生补丁 0015，App 1.3.3 起）：停引擎 → 从 APK 重新放回引擎目录（`/opt/dsh`、`/opt/node` 等）→ 按当前模式重启。对话、设置、插件都不动。给改写了引擎文件的插件用；旧 App 没有这个方法，调用会报未知方法 |
 | `engine.preflight` / `engine.lastKnownGood` / `engine.failureLog` | — | 进安全模式前要移开的全局文件 / 恢复配置会改什么（`text` 是 dsh-Go 的说明） / 失败前后的日志 |
 | `engine.setAutoSafe` / `engine.repairPrompt` | `{value}` / — | 自动进入安全模式开关 / 「帮我修复」放进输入框的话 |
 | `setup.get` | — | `{spec:{step, chooseRuntime, beside, actions}|null, runtime:{setup, phase, progress, etaSeconds, upgrade}, local:{available, detail, warn, suggestRemote}, usage:{enabled, available}, connected, hasApiKey, keyRead, theme}`；`keyRead` 说明手机里那份 DeepSeek Key 的状态（`ok` / `empty` / `error:<错误码>`，只用于排查，从不带 Key 本身；App 1.3.3 起）；`usage.available` 为 false 时（DSMO 默认，补丁 0009）不发任何统计，欢迎页也不显示开关 |

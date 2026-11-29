@@ -183,6 +183,8 @@ class ApiDemoLocal {
       case 'engine.setAutoStart':
         await ref.read(settingsProvider.notifier).setAutoStartLocal(p['value'] == true);
         return null;
+      case 'engine.repair':
+        return _repairEngine();
       case 'engine.reset':
         // Deletes the conversations (.dsh/sessions) and plugin data (.dsh/storages): dsh-Go's
         // ResetKeep only offers ui+skills and plugins+settings. What else to keep comes from the page.
@@ -440,6 +442,21 @@ class ApiDemoLocal {
         'runtime_not_stopped' => appL10n.phoneSafeStopIncomplete,
         'runtime_not_stopped_after_recovery' => appL10n.phoneSafeRestartIncomplete,
         _ => appL10n.commonFailedTryAgain,
+      });
+    }
+    return null;
+  }
+
+  /// 修复引擎文件 (patch 0015): stops DSH, puts the APK's engine files back over the installed
+  /// ones and starts it again in the current mode. /root (conversations, settings, plugins) stays.
+  Future<Object?> _repairEngine() async {
+    try {
+      await EngineControl.repairEngine(container());
+    } on PlatformException catch (e) {
+      throw StateError(switch (e.code) {
+        'runtime_not_stopped' => appL10n.phoneSafeStopIncomplete,
+        'runtime_not_stopped_after_recovery' => '引擎文件已经修复，但没能重新启动，请在引擎页点「启动」',
+        _ => '没能修复引擎文件：${e.message ?? e.code}',
       });
     }
     return null;

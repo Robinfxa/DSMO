@@ -268,7 +268,7 @@ body.is-m .overlay[data-kind="confirm"] { align-items: center; }
 .m-alert { position: relative; width: min(300px, calc(100vw - 64px)); overflow: hidden; border-radius: 22px; background: var(--m-pop); text-align: center; opacity: 0; transform: scale(1.06); transition: opacity .18s, transform .2s cubic-bezier(.2, .8, .2, 1); }
 .overlay.open .m-alert { opacity: 1; transform: none; }
 .m-alert-t { padding: 26px 22px 8px; font-size: 18px; font-weight: 600; line-height: 26px; }
-.m-alert-b { padding: 0 22px 8px; font-size: 15px; line-height: 22px; color: var(--m-sub); }
+.m-alert-b { padding: 0 22px 8px; font-size: 15px; line-height: 22px; color: var(--m-sub); white-space: pre-line; max-height: 60vh; overflow-y: auto; }
 .m-alert-btns { display: flex; margin-top: 16px; box-shadow: inset 0 1px 0 var(--m-line); }
 .m-alert-btns button { flex: 1; height: 56px; border: 0; background: none; color: var(--m-fg); font: inherit; font-size: 18px; cursor: pointer; }
 .m-alert-btns button + button { box-shadow: inset 1px 0 0 var(--m-line); }

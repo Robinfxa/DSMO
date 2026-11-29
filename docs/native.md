@@ -23,6 +23,7 @@
 | 0009 不发匿名统计 | `usage_net.dart`：dsh-Go 的匿名统计发到它自己的服务器（go.dshtui.com），DSMO 默认不统计也不发送；只有构建时用 `--dart-define=DSH_USAGE_ENDPOINT=` 指定了自己的地址才会开启，欢迎页的开关也随之出现 |
 | 0013 分叉时分块写盘 | 给 DSH 引擎加一个补丁 `runtime/patches/dsmo-materialize-chunked.diff`（登记在 `series` 末尾、`pins.json` 的 0.2.2-rc.1 和安卓补丁集里）：新会话第一次写盘（重新生成 / 修改重发 / 分叉都会把整段记录复制成新会话）不再把整段记录拼成一个字符串、整块压缩，改成每约 1 MB 一个独立的压缩块。长对话一分叉，内存里曾同时有好几份完整记录，手机上把引擎的 2 GB 撑爆；改后 92 MB 的对话分叉峰值从 +640 MB 降到 +250 MB。格式不变（追加本来就是一块一块的）。换 DSH 版本时要重新核对 pins |
 | 0014 引擎内存上限 | `PerformanceRules.oldSpaceMiB`：引擎（Node）的堆上限从「手机内存的 1/4，最多 2 GB」改成「1/3，最多 4 GB」——8 GB 手机 2688 MB，12 GB 及以上 4096 MB，6 GB 手机约 2 GB。仍按手机内存自动算；是上限不是占用，大部分内存仍留给系统和界面。长对话在 8 GB 以上的手机上不再卡在 2 GB |
+| 0015 修复引擎文件 | `RuntimeController.install(force = true)` / `RuntimeBridge.install(force: true)`：引擎能启动时也走 dsh-Go 原本只在启动失败后才做的「同版本修复」——把 APK 里的引擎重新解压，只换引擎目录（`/opt/dsh`、`/opt/node` 等，`ENGINE_PATHS`），`/root`（对话、设置、插件）不动。`EngineControl.repairEngine`：停引擎 → 修复 → 按当前模式重启。给直接改写引擎文件的插件（如 dsh-go-purge 改 32 个引擎包）准备的退路，以前只能「重置运行环境」，会连对话一起删。桥 `engine.repair` |
 
 Kotlin 包名（`namespace`）故意不改，否则要搬一堆文件。
 

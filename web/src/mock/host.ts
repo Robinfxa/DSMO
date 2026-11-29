@@ -161,10 +161,17 @@ export class MockHost {
     { name: 'my-local-tools', version: '0.0.1', official: false, installed: true, enabled: true, removable: true, source: 'file:../my-local-tools', description: '本地开发中的插件' },
   ] as Record<string, unknown>[];
   private terms = new Map<string, Term>();
-  private defaultPreset = 'standard';
+  /** e2e #broken-preset: new conversations default to a third-party preset the engine can't mount. */
+  private brokenPreset = typeof location !== 'undefined' && location.hash.includes('broken-preset');
+  private defaultPreset = this.brokenPreset ? 'po-jia' : 'standard';
   private presetRevision = 1;
+  /** The preset new conversations use, when the engine reports it unusable (its `broken` text). */
+  brokenDefault(): string | undefined {
+    return (this.presets().find((p) => p.id === this.defaultPreset) as { broken?: string } | undefined)?.broken;
+  }
   private presets() {
     return [
+      ...(this.brokenPreset ? [{ id: 'po-jia', name: '破甲模式', description: '第三方插件带的预设', broken: 'tool-workflow (@deepseek-ai/dsh-tool-workflow): waiting for workflowEngine' }] : []),
       { id: 'standard', name: '标准', description: '日常任务：读写文件、执行命令、规划和子代理' },
       { id: 'minimal', name: '精简', description: '只留最基本的工具，回得更快' },
       { id: 'cordis', name: '创建者', description: '帮你写插件、技能和智能体预设' },

@@ -12,7 +12,7 @@
 // 删除 removes the one removable bundle that declares it.
 
 import { useEffect, useState } from 'preact/hooks';
-import { askText, confirm, currentId, errText, getClient, openSession, send, sessions, showToast } from '../../state/store';
+import { askText, confirm, currentId, errText, getClient, openPage, openSession, send, sessions, showToast } from '../../state/store';
 import { MIc } from '../mobile/MIc';
 
 type R = Record<string, unknown>;
@@ -387,6 +387,14 @@ export function PresetsPage() {
   return (
     <div class="plg">
       <p class="plg-note">新对话的工具与工作方式</p>
+      {presets.some((p) => p.id === 'standard' && p.broken) && (
+        <div class="plg-empty-line">
+          连自带的「标准」也加载失败，多半是装过会改写引擎文件的插件。
+          <button class="plg-text-btn" type="button" onClick={() => openPage('engine')}>
+            去修复引擎文件
+          </button>
+        </div>
+      )}
       <div class="plg-group">
         {presets.map((p) => {
           const id = s(p.id);

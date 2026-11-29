@@ -5,7 +5,8 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { local, native, onNative } from '../../../bridge/native';
-import { backPage, confirm, errText, openPage, refreshNativeInfo, showToast } from '../../../state/store';
+import { backPage, confirm, errText, nativeInfo, openPage, refreshNativeInfo, showToast } from '../../../state/store';
+import { newerVersion } from '../../../plugins/frontend';
 import { fmtTime } from '../../common';
 import { MIc } from '../../mobile/MIc';
 import { FailureCardBox, SafeSection, SafeSettings } from '../../../setup/recovery';
@@ -339,6 +340,12 @@ interface EngineData {
   autoStart: boolean;
   failure?: unknown;
 }
+/** `engine.repair` came with App 1.3.3 (native patch 0015); the prototype ('web') stands in for it. */
+const canRepairEngine = () => {
+  const v = nativeInfo.value?.appVersion ?? 'web';
+  return v === 'web' || !newerVersion('1.3.3', v);
+};
+
 const PHASE: Record<string, string> = { notInstalled: '还没有安装', installing: '正在安装', installed: '已停止', starting: '正在启动', running: '运行中', stopping: '正在停止', error: '出错了' };
 
 export function EnginePage() {
@@ -411,6 +418,28 @@ export function EnginePage() {
           </button>
           {logs && <pre class="eng-log">{logs.join('\n') || '还没有日志'}</pre>}
         </div>
+      </section>
+      <section class="plg-sec">
+        <div class="plg-group">
+          <button
+            class="plg-link"
+            type="button"
+            disabled={data.busy || data.phase === 'notInstalled' || !canRepairEngine()}
+            onClick={() =>
+              confirm(
+                '修复引擎文件？',
+                '把引擎的程序文件换回 App 自带的原版。对话、设置、插件和技能都不动。\n\n引擎会先停下，修复要一两分钟，完成后按现在的模式重新启动。\n\n适合装过会改写引擎文件的插件（比如 dsh-go-purge）之后：关掉插件、进安全模式都不管用，开不了对话。修复只换回引擎文件，那个插件本身还装着，修好后建议把它也卸掉。',
+                '修复',
+                () => void run('engine.repair', '引擎文件已修复'),
+                false,
+              )
+            }
+          >
+            <span>修复引擎文件</span>
+            <MIc n="chevron" />
+          </button>
+        </div>
+        <p class="plg-note">{canRepairEngine() ? '插件改坏了引擎、关掉插件也不管用时再用；对话不受影响。' : '需要 App 1.3.3 或更新的版本。'}</p>
       </section>
       <section class="plg-sec">
         <div class="plg-group">

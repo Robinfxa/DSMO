@@ -1,0 +1,148 @@
+From 51e6cc21909e8c969bc4d09c44b193e824827b20 Mon Sep 17 00:00:00 2001
+From: DSMO <dsmo@users.noreply.github.com>
+Date: Sat, 28 Nov 2026 09:40:58 -0500
+Subject: [PATCH] DSMO: repair the engine files without resetting the runtime
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A plugin that rewrites files under /opt/dsh (dsh-go-purge patches 32 engine
+packages in place) leaves the engine broken in normal and safe mode alike, and
+the only way back was 重置运行环境, which deletes the conversations.
+
+The installer already does a same-version repair after a launch error: it
+unpacks the bundled engine and swaps only the engine paths, leaving /root
+alone. Let callers ask for it on a working engine too: install(force: true),
+RuntimeController.install(force = true), and EngineControl.repairEngine, which
+stops DSH, repairs, and starts it again in the current mode.
+---
+ .../dsh_app/runtime/RuntimeController.kt           | 14 ++++++++++----
+ .../ccch1mneyyy/dsh_app/runtime/RuntimePlugin.kt   |  5 ++++-
+ app/lib/runtime/runtime_bridge.dart                |  7 +++++--
+ app/lib/runtime/runtime_state.dart                 |  7 +++++++
+ app/lib/state/engine_control.dart                  |  9 +++++++++
+ .../state/read_list_runtime_lifecycle_test.dart    |  2 +-
+ 6 files changed, 36 insertions(+), 8 deletions(-)
+
+diff --git a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/RuntimeController.kt b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/RuntimeController.kt
+index 965805ae..ccf8777a 100644
+--- a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/RuntimeController.kt
++++ b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/RuntimeController.kt
+@@ -254,11 +254,17 @@ class RuntimeController private constructor(private val app: Context) : DshProce
+         return if (active) runSafe else safeState == SafeState.ON
+     }
+ 
+-    /** [dropKept]: give up what a reset kept but cannot be put back (see [KeepFailed]). */
+-    @Synchronized fun install(dropKept: Boolean = false, onDone: (Throwable?) -> Unit) {
++    /**
++     * [dropKept]: give up what a reset kept but cannot be put back (see [KeepFailed]).
++     * [force] (DSMO): unpack the APK's engine again although the installed one is current: the
++     * same-version repair a launch error gets, for engine files something else rewrote. Only the
++     * engine paths are replaced; /root (conversations, settings, plugins) stays. DSH must be stopped.
++     */
++    @Synchronized fun install(dropKept: Boolean = false, force: Boolean = false, onDone: (Throwable?) -> Unit) {
+         if (phase == Phase.INSTALLING) return onDone(null)
+         val current = runCatching { installer.isCurrent() }.getOrElse { return onDone(it) }
+-        if (current && phase != Phase.ERROR && !resetting) {
++        if (force && !current) return onDone(IllegalStateException("engine repair needs an installed runtime"))
++        if (current && phase != Phase.ERROR && !resetting && !force) {
+             if (phase == Phase.NOT_INSTALLED) setPhase(Phase.INSTALLED)
+             return onDone(null)
+         }
+@@ -268,7 +274,7 @@ class RuntimeController private constructor(private val app: Context) : DshProce
+         setPhase(Phase.INSTALLING)
+         worker.execute {
+             try {
+-                log("[dsh-app] unpacking runtime ${manifest.runtimeVersion} (${manifest.abi})", "system")
++                log("[dsh-app] ${if (force) "repairing engine files of" else "unpacking"} runtime ${manifest.runtimeVersion} (${manifest.abi})", "system")
+                 val started = System.currentTimeMillis()
+                 if (installer.rootfs.exists() &&
+                     !DshProcess(app, manifest, installer.rootfs, this).killStrays()) {
+diff --git a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/RuntimePlugin.kt b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/RuntimePlugin.kt
+index 6a7ae975..5f1052b6 100644
+--- a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/RuntimePlugin.kt
++++ b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/RuntimePlugin.kt
+@@ -131,7 +131,10 @@ class RuntimePlugin :
+                     .putExtra("upgrade", controller.status()["installedVersion"] != null)
+                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) appContext.startForegroundService(intent)
+                 else appContext.startService(intent)
+-                controller.install(dropKept = call.argument<Boolean>("dropKept") == true) { error ->
++                controller.install(
++                    dropKept = call.argument<Boolean>("dropKept") == true,
++                    force = call.argument<Boolean>("force") == true,
++                ) { error ->
+                     appContext.startService(
+                         Intent(appContext, DshService::class.java).setAction(DshService.ACTION_INSTALL_DONE)
+                             .putExtra(DshService.EXTRA_INSTALL_OK, error == null),
+diff --git a/app/lib/runtime/runtime_bridge.dart b/app/lib/runtime/runtime_bridge.dart
+index 609bcfde..b5950bc4 100644
+--- a/app/lib/runtime/runtime_bridge.dart
++++ b/app/lib/runtime/runtime_bridge.dart
+@@ -633,8 +633,11 @@ class RuntimeBridge {
+       _methods.invokeMethod<void>('cancelManagedSkill', {'requestId': requestId});
+ 
+   /// [dropKept]: give up what a reset kept but cannot be put back.
+-  Future<void> install({bool dropKept = false}) =>
+-      _methods.invokeMethod<void>('install', dropKept ? const {'dropKept': true} : null);
++  /// [force] (DSMO): unpack the bundled engine over a current one (Android; DSH stopped).
++  Future<void> install({bool dropKept = false, bool force = false}) => _methods.invokeMethod<void>(
++    'install',
++    dropKept || force ? {if (dropKept) 'dropKept': true, if (force) 'force': true} : null,
++  );
+ 
+   /// [phoneStorage] mounts the phone's shared storage at /sdcard (needs [requestStorage] first).
+   /// [mode] null keeps the current mode; [EngineMode.normal] while in safe mode starts the
+diff --git a/app/lib/runtime/runtime_state.dart b/app/lib/runtime/runtime_state.dart
+index 30ef89b9..fceaeb61 100644
+--- a/app/lib/runtime/runtime_state.dart
++++ b/app/lib/runtime/runtime_state.dart
+@@ -180,6 +180,13 @@ class LocalRuntimeController extends Notifier<LocalRuntimeState> {
+     return _bridge.install();
+   }
+ 
++  /// DSMO: puts the APK's own engine files (/opt/dsh, /opt/node …) back over the installed
++  /// ones, same version; /root is not touched. DSH must be stopped ([EngineControl.repairEngine]).
++  Future<void> repairEngine() {
++    ref.read(readListCredentialEpochProvider.notifier).advance();
++    return _bridge.install(force: true);
++  }
++
+   /// Installs without what a reset kept but could not put back.
+   Future<void> installDroppingKept() {
+     ref.read(readListCredentialEpochProvider.notifier).advance();
+diff --git a/app/lib/state/engine_control.dart b/app/lib/state/engine_control.dart
+index f4b8828b..77a8009b 100644
+--- a/app/lib/state/engine_control.dart
++++ b/app/lib/state/engine_control.dart
+@@ -42,6 +42,15 @@ abstract final class EngineControl {
+     }
+   }
+ 
++  /// DSMO: stops the local DSH, puts the APK's engine files back over the installed ones (for
++  /// files a plugin rewrote; conversations, settings and plugins stay), then starts it again in
++  /// the current mode. Throws `runtime_not_stopped` when the stop did not finish.
++  static Future<void> repairEngine(ProviderContainer container) async {
++    if (!await _stopAndWait(container)) throw PlatformException(code: 'runtime_not_stopped');
++    await container.read(localRuntimeProvider.notifier).repairEngine();
++    if (!await _restart(container)) throw PlatformException(code: 'runtime_not_stopped_after_recovery');
++  }
++
+   /// Starts the engine unless it is already starting or running.
+   static Future<void> ensureStarted(ProviderContainer container) async {
+     final phase = container.read(localRuntimeProvider).status.phase;
+diff --git a/app/test/state/read_list_runtime_lifecycle_test.dart b/app/test/state/read_list_runtime_lifecycle_test.dart
+index 76d33be4..302f2309 100644
+--- a/app/test/state/read_list_runtime_lifecycle_test.dart
++++ b/app/test/state/read_list_runtime_lifecycle_test.dart
+@@ -36,7 +36,7 @@ class _Bridge extends RuntimeBridge {
+     bool visualReplies = true,
+   }) async => calls.add('start');
+   @override
+-  Future<void> install({bool dropKept = false}) async => calls.add('install');
++  Future<void> install({bool dropKept = false, bool force = false}) async => calls.add('install');
+   @override
+   Future<void> reset({ResetKeep keep = const ResetKeep()}) async => calls.add('reset');
+ }
+-- 
+2.50.1 (Apple Git-155)
+

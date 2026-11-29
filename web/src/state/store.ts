@@ -512,8 +512,35 @@ export async function send(textIn?: string) {
     if (transcript) settleOptimistic(transcript);
   } catch (e) {
     draft.value = text;
-    showToast(errText(e));
+    void explainSendError(e);
   }
+}
+
+/**
+ * A send the engine turned down. When it could not start the conversation's agent — the
+ * engine's preset audit says `<row> (<module>): waiting for <service>` or `never started`, and
+ * an existing conversation whose agent won't start reads as `session "…" not found` — and the
+ * preset new conversations use is the broken one, say so and where to fix it. Else the toast.
+ */
+async function explainSendError(e: unknown) {
+  const msg = errText(e);
+  if (!/: waiting for |: never started|agent preset|session "[^"]*" not found/i.test(msg)) return showToast(msg);
+  const presets = await client.listAgentPresets().catch(() => [] as Record<string, unknown>[]);
+  const def = presets.find((p) => p.isDefault === true);
+  const broken = typeof def?.broken === 'string' && def.broken ? def.broken : '';
+  if (!def || !broken) return showToast(msg);
+  const name = String(def.name || def.id);
+  const detail = broken.length > 400 ? `${broken.slice(0, 400)}…` : broken;
+  confirm(
+    '开不了对话：Agent 预设加载失败',
+    `新对话用的 Agent 预设「${name}」里有模块没能加载，引擎开不了对话：\n${detail}\n\n` +
+      '先在「Agent 预设」里把一个没标「加载失败」的预设（比如「标准」）设为新对话默认。\n\n' +
+      '如果「标准」也加载失败，多半是装过会改写引擎文件的插件（比如 dsh-go-purge），关掉插件、进安全模式都撤不回这种改动：' +
+      '到「设置 › 本机引擎」点「修复引擎文件」，换回 App 自带的原版，对话不受影响。',
+    '去 Agent 预设',
+    () => openPage('presets'),
+    false,
+  );
 }
 
 const appliedEffort = new Map<string, string>();
@@ -569,7 +596,7 @@ export async function resendFrom(promptSeq: number, text: string, kind: 'edit' |
     const requestId = await client.prompt(target, [{ type: 'text', text }]);
     optimistic.value = [...optimistic.value, { requestId, sessionId: target, text, steer: false }];
   } catch (e) {
-    showToast(errText(e));
+    void explainSendError(e);
   }
 }
 

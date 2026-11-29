@@ -141,7 +141,7 @@ function OverlayBody({ o }: { o: Overlay }) {
           <div class="p-head">
             <h2 class="p-title">{o.title}</h2>
           </div>
-          <div class="p-body">{o.body}</div>
+          <div class="p-body" style={{ whiteSpace: 'pre-line' }}>{o.body}</div>
           <div class="p-foot">
             <button class="btn" type="button" onClick={closeOverlay}>
               取消

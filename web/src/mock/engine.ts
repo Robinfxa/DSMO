@@ -609,6 +609,8 @@ export class MockEngine {
         // like DSH: every stored session, archived ones included (the page filters with workspace/follow's archived set)
         return { items: [...this.sessions.values()].map((s) => this.summary(s)) };
       case 'session/create': {
+        const broken = this.host.brokenDefault();
+        if (broken) throw new DshRemoteError('agent-preset/broken', broken);
         const s = this.newSession(null, str(req.cwd) ?? WS);
         if (str(req.workspaceId)) this.host.addSession(str(req.workspaceId)!, s.id);
         this.emit('api-session/added', [this.summary(s)]);
