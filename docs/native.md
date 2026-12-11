@@ -2,7 +2,7 @@
 
 决定 Q2：只维护改动的部分。对 dsh-Go 的改动分两类：
 
-- `native/patches/`：改 dsh-Go 已有文件的补丁，越小越好。现在 15 个；0001–0006 改 App，0007 给运行时里的 dsh-go-bridge 加了导入历史对话的接口，0008 把 App 改名为 DSMO，0009 关掉匿名统计，0010 往后见下表。
+- `native/patches/`：改 dsh-Go 已有文件的补丁，越小越好。现在 16 个；0001–0006 改 App，0007 给运行时里的 dsh-go-bridge 加了导入历史对话的接口，0008 把 App 改名为 DSMO，0009 关掉匿名统计，0010 往后见下表。
 - `native/brand/`：DSMO 的图标和标志。`make_brand.py` 从同一个图形生成启动图标（含 dsh-Go 的几个备用图标）和 App 内标志的母版（`masters/`）；`apply.sh` 拷进 dsh-Go 后用 dsh-Go 自己的 `app/tool/make_brand_mark.py` 生成启动画面、关于页等处的标志。dsh-Go 的品牌图形不是 AGPL，所以必须换掉。
 - `native/overlay/`：新增的文件，原样拷进 dsh-Go。`apply.sh` 会拒绝覆盖已有文件。
 
@@ -24,6 +24,7 @@
 | 0013 分叉时分块写盘 | 给 DSH 引擎加一个补丁 `runtime/patches/dsmo-materialize-chunked.diff`（`series` 里排在公共链末尾、鸿蒙专用补丁之前；`pins.json` 的 0.2.2-rc.1，安卓和鸿蒙两个补丁集都登记——上游要求安卓链是鸿蒙链的前缀，所以排在它后面、改同一个文件的三个鸿蒙补丁的 pins 也跟着重算）：新会话第一次写盘（重新生成 / 修改重发 / 分叉都会把整段记录复制成新会话）不再把整段记录拼成一个字符串、整块压缩，改成每约 1 MB 一个独立的压缩块。长对话一分叉，内存里曾同时有好几份完整记录，手机上把引擎的 2 GB 撑爆；改后 92 MB 的对话分叉峰值从 +640 MB 降到 +250 MB。格式不变（追加本来就是一块一块的）。换 DSH 版本或上游又给 `dsh-session-persistence-jsonl` 加补丁时，要在上游整条链之后重新生成这个 diff 和 pins，再跑 `python3 -m unittest runtime/tests/test_patch_dsh.py` |
 | 0014 引擎内存上限 | `PerformanceRules.oldSpaceMiB`：引擎（Node）的堆上限从「手机内存的 1/4，最多 2 GB」改成「1/3，最多 4 GB」——8 GB 手机 2688 MB，12 GB 及以上 4096 MB，6 GB 手机约 2 GB。仍按手机内存自动算；是上限不是占用，大部分内存仍留给系统和界面。长对话在 8 GB 以上的手机上不再卡在 2 GB |
 | 0015 修复引擎文件 | `RuntimeController.install(force = true)` / `RuntimeBridge.install(force: true)`：引擎能启动时也走 dsh-Go 原本只在启动失败后才做的「同版本修复」——把 APK 里的引擎重新解压，只换引擎目录（`/opt/dsh`、`/opt/node` 等，`ENGINE_PATHS`），`/root`（对话、设置、插件）不动。`EngineControl.repairEngine`：停引擎 → 修复 → 按当前模式重启。给直接改写引擎文件的插件（如 dsh-go-purge 改 32 个引擎包）准备的退路，以前只能「重置运行环境」，会连对话一起删。桥 `engine.repair` |
+| 0016 静态启动图 | `launch_overlay.dart`：dsh-Go 1.6 起默认启动画面是约 4.3 秒带音效的动画（座头鲸跃出水面变成图标），鲸鱼是 dsh-Go 自己的形象，而且每次启动都要等它放完。DSMO 改回启动图标静止显示，App 一准备好就淡出（和系统「减少动画」一样不等动画，但保留淡出），没有启动音效。用户自己选的启动图仍然照常播放 |
 
 Kotlin 包名（`namespace`）故意不改，否则要搬一堆文件。
 

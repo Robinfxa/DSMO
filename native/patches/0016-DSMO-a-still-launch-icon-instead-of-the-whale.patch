@@ -1,0 +1,56 @@
+From 2322d5cf84a68b7f408c340e18407dcd0f2d2d4f Mon Sep 17 00:00:00 2001
+From: DSMO <dsmo@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 21:19:44 -0500
+Subject: [PATCH] DSMO: a still launch icon instead of the whale
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+dsh-Go 1.6 made its launch a 4.3 s animation with sound: a humpback leaps
+out of the water and becomes the mark. The whale is dsh-Go's own image,
+and it held every launch until it finished. DSMO's launch is the
+launcher icon, still, fading out as soon as the app is ready (as with
+减少动画, but with the usual fade). A launch picture the user chose
+still plays.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ app/lib/ui/launch/launch_overlay.dart | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/app/lib/ui/launch/launch_overlay.dart b/app/lib/ui/launch/launch_overlay.dart
+index 6ff3e9e24..c5a8210a1 100644
+--- a/app/lib/ui/launch/launch_overlay.dart
++++ b/app/lib/ui/launch/launch_overlay.dart
+@@ -197,6 +197,10 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
+ 
+   bool get _reduced => widget.reduceMotion ?? AppMotion.reduced(context);
+ 
++  /// DSMO: the default launch is the still icon, fading out once the app is ready. The whale is
++  /// dsh-Go's own, and it held every launch for 4.3 s with its sound.
++  static const _still = true;
++
+   /// The system's own 减少动画, without a light phone's (which [_reduced] has too): the user's
+   /// launch screen is their own choice, and only this keeps it to its first frame.
+   bool get _systemReduced =>
+@@ -213,7 +217,7 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
+       case LaunchPhase.playing:
+         if (_c.showsCustom) {
+           _startCustom();
+-        } else if (!_reduced && !_play.isAnimating && _play.value == 0) {
++        } else if (!_still && !_reduced && !_play.isAnimating && _play.value == 0) {
+           unawaited(_play.forward().then((_) => _c.motionDone()));
+           // Felt and heard on the whale's timeline (whale_motion.dart), once: a layer remounted
+           // mid-motion plays the picture again, not the haptic and sound.
+@@ -271,7 +275,7 @@ class _LaunchOverlayState extends State<LaunchOverlay> with TickerProviderStateM
+     // 减少动画 (the system's, or the app's own on a light phone, which can arrive a moment
+     // late): the controller then waits for nothing. The user's own picture still plays on a light
+     // phone.
+-    final reduced = _c.showsCustom ? _systemReduced : _reduced;
++    final reduced = _c.showsCustom ? _systemReduced : (_still || _reduced);
+     if (_c.reduced != reduced) {
+       SchedulerBinding.instance.addPostFrameCallback((_) {
+         if (!mounted) return;
+-- 
+2.50.1 (Apple Git-155)
+
