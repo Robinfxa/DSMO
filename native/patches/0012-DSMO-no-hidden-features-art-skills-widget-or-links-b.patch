@@ -1,7 +1,7 @@
-From cfd122b89ae8629a0957d23d191c97813f4ffe2a Mon Sep 17 00:00:00 2001
+From 0d7b43cc5735c091de68cac19ae7562fce50388b Mon Sep 17 00:00:00 2001
 From: DSMO <dsmo@users.noreply.github.com>
 Date: Fri, 20 Nov 2026 05:22:47 -0500
-Subject: [PATCH 12/12] DSMO: no hidden features' art, skills, widget or links
+Subject: [PATCH 12/15] DSMO: no hidden features' art, skills, widget or links
  before release
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -22,20 +22,22 @@ binary files (so this patch doesn't carry them):
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
+ .../companion/CompanionWidgetMemoryTest.kt    |  63 -------
  app/android/app/src/main/AndroidManifest.xml  |  13 --
- .../ccch1mneyyy/dsh_app/MainActivity.kt       |   1 -
- .../dsh_app/companion/CompanionWidget.kt      | 131 ------------------
- .../main/res/drawable/companion_widget_bg.xml |   9 --
- .../src/main/res/layout/companion_widget.xml  |  78 -----------
+ .../ccch1mneyyy/dsh_app/DshFlutterEngine.kt   |   1 -
+ .../dsh_app/companion/CompanionWidget.kt      | 159 ------------------
+ .../main/res/drawable/companion_widget_bg.xml |   9 -
+ .../src/main/res/layout/companion_widget.xml  |  78 ---------
  .../values-zh/companion_widget_strings.xml    |  10 --
  .../res/values/companion_widget_strings.xml   |  10 --
- .../main/res/xml/companion_widget_info.xml    |  16 ---
+ .../main/res/xml/companion_widget_info.xml    |  16 --
  app/lib/links/page_links.dart                 |   7 +-
  app/lib/ui/star/star_prompt_dialog.dart       |   3 +-
- app/lib/ui/star/star_prompt_host.dart         |   1 -
+ app/lib/ui/star/star_prompt_host.dart         |   3 -
  app/lib/ui_config/ui_skill.dart               |   3 +-
  app/pubspec.yaml                              |   7 -
- 13 files changed, 9 insertions(+), 280 deletions(-)
+ 14 files changed, 9 insertions(+), 373 deletions(-)
+ delete mode 100644 app/android/app/src/androidTest/kotlin/io/github/ccch1mneyyy/dsh_app/companion/CompanionWidgetMemoryTest.kt
  delete mode 100644 app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/companion/CompanionWidget.kt
  delete mode 100644 app/android/app/src/main/res/drawable/companion_widget_bg.xml
  delete mode 100644 app/android/app/src/main/res/layout/companion_widget.xml
@@ -43,11 +45,80 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  delete mode 100644 app/android/app/src/main/res/values/companion_widget_strings.xml
  delete mode 100644 app/android/app/src/main/res/xml/companion_widget_info.xml
 
+diff --git a/app/android/app/src/androidTest/kotlin/io/github/ccch1mneyyy/dsh_app/companion/CompanionWidgetMemoryTest.kt b/app/android/app/src/androidTest/kotlin/io/github/ccch1mneyyy/dsh_app/companion/CompanionWidgetMemoryTest.kt
+deleted file mode 100644
+index 05a8bd0e7..000000000
+--- a/app/android/app/src/androidTest/kotlin/io/github/ccch1mneyyy/dsh_app/companion/CompanionWidgetMemoryTest.kt
++++ /dev/null
+@@ -1,63 +0,0 @@
+-package io.github.ccch1mneyyy.dsh_app.companion
+-
+-import android.content.Context
+-import android.content.ContextWrapper
+-import android.content.SharedPreferences
+-import android.test.AndroidTestCase
+-
+-/** Real preferences, isolated names: never edits the person's widget state. */
+-@Suppress("DEPRECATION")
+-class CompanionWidgetMemoryTest : AndroidTestCase() {
+-    private lateinit var isolated: Context
+-    private lateinit var prefs: SharedPreferences
+-
+-    override fun setUp() {
+-        super.setUp()
+-        isolated = object : ContextWrapper(context) {
+-            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+-                baseContext.getSharedPreferences("memory_widget_test_$name", mode)
+-        }
+-        prefs = isolated.getSharedPreferences("companion_widget", Context.MODE_PRIVATE)
+-        assertTrue(prefs.edit().clear().commit())
+-    }
+-
+-    override fun tearDown() {
+-        prefs.edit().clear().commit()
+-        super.tearDown()
+-    }
+-
+-    fun testClearRemovesBothKeysAndPreservesTheOtherWidgetState() {
+-        assertTrue(CompanionWidgetProvider.store(isolated, mapOf(
+-            "name" to "她", "bond" to 2, "line" to "未被标注主题的旧回答", "saidAt" to 42L,
+-        )))
+-        assertTrue(CompanionWidgetProvider.store(isolated, mapOf(
+-            "memoryArchiveId" to "phone", "memoryControlRevision" to 1,
+-            "line" to null, "saidAt" to null,
+-        )))
+-        assertFalse(prefs.contains("line"))
+-        assertFalse(prefs.contains("saidAt"))
+-        assertEquals("她", prefs.getString("name", null))
+-        assertEquals(2L, prefs.getLong("bond", -1))
+-        assertEquals(1L, prefs.getLong("memoryControlRevision", -1))
+-    }
+-
+-    fun testThePersistedFenceRejectsLateAndUnversionedWriters() {
+-        assertTrue(CompanionWidgetProvider.store(isolated, mapOf(
+-            "memoryArchiveId" to "phone", "memoryControlRevision" to 4,
+-            "line" to null, "saidAt" to null,
+-        )))
+-        assertFalse(CompanionWidgetProvider.store(isolated, mapOf(
+-            "memoryArchiveId" to "phone", "memoryControlRevision" to 3,
+-            "line" to "排队的旧回答", "saidAt" to 43L,
+-        )))
+-        assertFalse(CompanionWidgetProvider.store(isolated, mapOf("line" to "无版本旧写入", "saidAt" to 44L)))
+-        assertFalse(prefs.contains("line"))
+-        assertFalse(prefs.contains("saidAt"))
+-        assertTrue(CompanionWidgetProvider.store(isolated, mapOf(
+-            "memoryArchiveId" to "phone", "memoryControlRevision" to 4,
+-            "line" to "新一轮的话", "saidAt" to 45L,
+-        )))
+-        assertEquals("新一轮的话", prefs.getString("line", null))
+-        assertEquals(45L, prefs.getLong("saidAt", 0))
+-    }
+-}
 diff --git a/app/android/app/src/main/AndroidManifest.xml b/app/android/app/src/main/AndroidManifest.xml
-index 48a5f080..90d538ae 100644
+index 89d89acc9..ea09b72d8 100644
 --- a/app/android/app/src/main/AndroidManifest.xml
 +++ b/app/android/app/src/main/AndroidManifest.xml
-@@ -298,19 +298,6 @@
+@@ -380,19 +380,6 @@
              </intent-filter>
          </receiver>
  
@@ -65,26 +136,26 @@ index 48a5f080..90d538ae 100644
 -        </receiver>
 -
          <receiver android:name=".notify.NotifyActionReceiver" android:exported="false" />
-         <receiver android:name=".phone.a11y.A11yKeeper$Receiver" android:exported="false">
-             <intent-filter>
-diff --git a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt
-index fb9ca9f7..57ab0688 100644
---- a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt
-+++ b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt
-@@ -71,7 +71,6 @@ class MainActivity : FlutterActivity() {
+         <!-- Only this private native process opens Android SQLite for the existing
+              companion database. The Flutter process keeps its bundled SQLite. -->
+diff --git a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/DshFlutterEngine.kt b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/DshFlutterEngine.kt
+index ce0026796..f39d8bf3c 100644
+--- a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/DshFlutterEngine.kt
++++ b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/DshFlutterEngine.kt
+@@ -54,7 +54,6 @@ object DshFlutterEngine {
              engine.plugins.add(io.github.ccch1mneyyy.dsh_app.usage.UsagePlugin())
              engine.plugins.add(io.github.ccch1mneyyy.dsh_app.companion.CompanionVoicePlugin())
              engine.plugins.add(io.github.ccch1mneyyy.dsh_app.speech.SpeechPlugin())
 -            engine.plugins.add(io.github.ccch1mneyyy.dsh_app.companion.CompanionWidgetPlugin())
-             engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
-             cache.put(ENGINE_ID, engine)
-         }
+             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.companion.CompanionReminderPlugin())
+             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.companion.CompanionMapPlugin())
+             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.companion.CompanionEmbeddingPlugin())
 diff --git a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/companion/CompanionWidget.kt b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/companion/CompanionWidget.kt
 deleted file mode 100644
-index 63ddf943..00000000
+index 07f886f38..000000000
 --- a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/companion/CompanionWidget.kt
 +++ /dev/null
-@@ -1,131 +0,0 @@
+@@ -1,159 +0,0 @@
 -package io.github.ccch1mneyyy.dsh_app.companion
 -
 -import android.app.PendingIntent
@@ -122,9 +193,26 @@ index 63ddf943..00000000
 -
 -        /** What she said stays on the widget this long. */
 -        private const val LINE_MS = 12 * 3600_000L
+-        private val storeLock = Any()
 -
--        fun store(context: Context, values: Map<*, *>) {
--            val edit = context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit()
+-        fun store(context: Context, values: Map<*, *>): Boolean = synchronized(storeLock) {
+-            val prefs = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+-            val archive = values["memoryArchiveId"] as? String
+-            val revision = (values["memoryControlRevision"] as? Number)?.toLong()
+-            val keptArchive = prefs.getString("memoryArchiveId", null)
+-            val keptRevision = prefs.getLong("memoryControlRevision", -1)
+-            if (archive != null) {
+-                if (revision == null || revision < 0 ||
+-                    (keptArchive != null && keptArchive != archive) || revision < keptRevision) return@synchronized false
+-            } else if (keptArchive != null && (values.containsKey("line") || values.containsKey("saidAt"))) {
+-                return@synchronized false
+-            }
+-            val edit = prefs.edit()
+-            if (archive != null && (keptArchive == null || revision!! > keptRevision)) {
+-                // A new control fence clears both keys, without guessing which
+-                // memory an old line may have contained.
+-                edit.remove("line").remove("saidAt")
+-            }
 -            for ((key, value) in values) {
 -                if (key !is String) continue
 -                when (value) {
@@ -133,7 +221,8 @@ index 63ddf943..00000000
 -                    null -> edit.remove(key)
 -                }
 -            }
--            edit.apply()
+-            // The app acknowledges its pending clear only after durable write.
+-            edit.commit()
 -        }
 -
 -        fun refresh(context: Context) {
@@ -206,11 +295,21 @@ index 63ddf943..00000000
 -        when (call.method) {
 -            "update" -> {
 -                val values = call.arguments as? Map<*, *>
--                if (values != null) {
--                    CompanionWidgetProvider.store(context, values)
--                    CompanionWidgetProvider.refresh(context)
+-                if (values == null) {
+-                    result.error("invalid-widget-update", "Expected widget fields", null)
+-                    return
 -                }
--                result.success(null)
+-                try {
+-                    val stored = CompanionWidgetProvider.store(context, values)
+-                    if (!stored) {
+-                        result.success(false)
+-                        return
+-                    }
+-                    CompanionWidgetProvider.refresh(context)
+-                    result.success(true)
+-                } catch (error: Exception) {
+-                    result.error("widget-update-failed", error.message, null)
+-                }
 -            }
 -            else -> result.notImplemented()
 -        }
@@ -218,7 +317,7 @@ index 63ddf943..00000000
 -}
 diff --git a/app/android/app/src/main/res/drawable/companion_widget_bg.xml b/app/android/app/src/main/res/drawable/companion_widget_bg.xml
 deleted file mode 100644
-index 00bda645..00000000
+index 00bda645d..000000000
 --- a/app/android/app/src/main/res/drawable/companion_widget_bg.xml
 +++ /dev/null
 @@ -1,9 +0,0 @@
@@ -233,7 +332,7 @@ index 00bda645..00000000
 -</shape>
 diff --git a/app/android/app/src/main/res/layout/companion_widget.xml b/app/android/app/src/main/res/layout/companion_widget.xml
 deleted file mode 100644
-index f306ce6f..00000000
+index f306ce6f2..000000000
 --- a/app/android/app/src/main/res/layout/companion_widget.xml
 +++ /dev/null
 @@ -1,78 +0,0 @@
@@ -317,7 +416,7 @@ index f306ce6f..00000000
 -</LinearLayout>
 diff --git a/app/android/app/src/main/res/values-zh/companion_widget_strings.xml b/app/android/app/src/main/res/values-zh/companion_widget_strings.xml
 deleted file mode 100644
-index a9663416..00000000
+index a96634162..000000000
 --- a/app/android/app/src/main/res/values-zh/companion_widget_strings.xml
 +++ /dev/null
 @@ -1,10 +0,0 @@
@@ -333,7 +432,7 @@ index a9663416..00000000
 -</resources>
 diff --git a/app/android/app/src/main/res/values/companion_widget_strings.xml b/app/android/app/src/main/res/values/companion_widget_strings.xml
 deleted file mode 100644
-index 3a6cd69b..00000000
+index 3a6cd69b7..000000000
 --- a/app/android/app/src/main/res/values/companion_widget_strings.xml
 +++ /dev/null
 @@ -1,10 +0,0 @@
@@ -349,7 +448,7 @@ index 3a6cd69b..00000000
 -</resources>
 diff --git a/app/android/app/src/main/res/xml/companion_widget_info.xml b/app/android/app/src/main/res/xml/companion_widget_info.xml
 deleted file mode 100644
-index 9eda2a4b..00000000
+index 9eda2a4b2..000000000
 --- a/app/android/app/src/main/res/xml/companion_widget_info.xml
 +++ /dev/null
 @@ -1,16 +0,0 @@
@@ -370,7 +469,7 @@ index 9eda2a4b..00000000
 -    android:updatePeriodMillis="1800000"
 -    android:widgetCategory="home_screen" />
 diff --git a/app/lib/links/page_links.dart b/app/lib/links/page_links.dart
-index 49e128b9..1927e483 100644
+index d1cfdca53..61474a904 100644
 --- a/app/lib/links/page_links.dart
 +++ b/app/lib/links/page_links.dart
 @@ -38,6 +38,10 @@ const companionPageLink = 'companion';
@@ -399,39 +498,41 @@ index 49e128b9..1927e483 100644
  Widget? pageForId(String id, String? sessionId) {
 +  if (hiddenPageLinks.contains(id)) return null;
    if (settingsPageForLink(id, sessionId: sessionId) case final page?) return page;
-   if (id == companionPageLink) return const CompanionPage();
+   if (id == companionPageLink) return const CompanionPage(sections: true);
    if (_registeredPages[id] case final page?) return page();
 diff --git a/app/lib/ui/star/star_prompt_dialog.dart b/app/lib/ui/star/star_prompt_dialog.dart
-index 9c7607ca..5275c9fb 100644
+index 6fd1e7725..31709ee09 100644
 --- a/app/lib/ui/star/star_prompt_dialog.dart
 +++ b/app/lib/ui/star/star_prompt_dialog.dart
-@@ -253,7 +253,8 @@ class StarPicture extends StatelessWidget {
+@@ -414,7 +414,8 @@ class StarPicture extends StatelessWidget {
                gradient: RadialGradient(colors: [glow, glow.withValues(alpha: 0)], stops: const [0.3, 1]),
              ),
            ),
--          Image.asset(StarPromptDialog.asset, fit: BoxFit.contain, excludeFromSemantics: true),
+-          Image.asset(asset, fit: BoxFit.contain, excludeFromSemantics: true),
 +          // DSMO: the whale sticker is dsh-Go's art (ASSETS.md), not shipped.
 +          const SizedBox.shrink(),
          ],
        ),
      );
 diff --git a/app/lib/ui/star/star_prompt_host.dart b/app/lib/ui/star/star_prompt_host.dart
-index 810ea092..ef9f9b40 100644
+index e971a1c56..2d3bdefdc 100644
 --- a/app/lib/ui/star/star_prompt_host.dart
 +++ b/app/lib/ui/star/star_prompt_host.dart
-@@ -72,7 +72,6 @@ class _StarPromptHostState extends ConsumerState<StarPromptHost> {
+@@ -90,9 +90,6 @@ class _StarPromptHostState extends ConsumerState<StarPromptHost> {
      }
      if (_settle != null) return;
      // Decoded by the time it comes up.
--    unawaited(precacheImage(const AssetImage(StarPromptDialog.asset), context));
+-    unawaited(
+-      precacheImage(AssetImage(_month ? StarPromptDialog.monthAssetFor(context) : StarPromptDialog.asset), context),
+-    );
      _settle = Timer(StarPromptRules.settle, _maybeShow);
    }
  
 diff --git a/app/lib/ui_config/ui_skill.dart b/app/lib/ui_config/ui_skill.dart
-index 671223fc..504e2b5a 100644
+index f03bc2e28..2551905fe 100644
 --- a/app/lib/ui_config/ui_skill.dart
 +++ b/app/lib/ui_config/ui_skill.dart
-@@ -178,8 +178,7 @@ final extraSkillLoadersProvider = Provider<List<UiSkillBundleLoader>>((ref) {
+@@ -182,8 +182,7 @@ final extraSkillLoadersProvider = Provider<List<UiSkillBundleLoader>>((ref) {
      () => loadUiSkillBundle(null, pluginSkillName),
      () => loadUiSkillBundle(null, guideSkillName, os),
      () => loadUiSkillBundle(null, supportSkillName),
@@ -442,18 +543,18 @@ index 671223fc..504e2b5a 100644
  });
  
 diff --git a/app/pubspec.yaml b/app/pubspec.yaml
-index 83d94b97..35cf7b64 100644
+index dc3a2259e..b25992f86 100644
 --- a/app/pubspec.yaml
 +++ b/app/pubspec.yaml
-@@ -170,7 +170,6 @@ flutter:
+@@ -184,7 +184,6 @@ flutter:
      - assets/api_demo/assets/
      # Whale-tail activity sprites (lib/ui/chat/widgets/whale_tail.dart),
      # generated by tool/make_whale_sprites.py.
 -    - assets/whale/
      # The tavern's own sample card (林晚), offered on its empty home.
      - assets/tavern/
-     # Engine-side auth bridge (ChatGPT / Claude sign-in), copied into the guest at
-@@ -182,11 +181,7 @@ flutter:
+     # Engine-side subscription sign-in, copied by runtime/AppAuthGuest.kt.
+@@ -196,11 +195,7 @@ flutter:
      # Glass-gradient feature tiles (lib/ui/common/feature_tile.dart), 288px WebP.
      # The vector styles' SVG masters in assets/tiles/ are not bundled.
      - assets/tiles/glassy/
@@ -463,9 +564,9 @@ index 83d94b97..35cf7b64 100644
      # The star prompt's whale girl (lib/ui/star/star_prompt_dialog.dart), 576px WebP.
 -    - assets/star/
      - assets/islands/
-     # 伙伴小屋's page (lib/ui/companion). Its Live2D runtime and models are a
-     # separate download, see docs/design/companion.md.
-@@ -195,8 +190,6 @@ flutter:
+     # 声音与触感 (lib/feel/feel.dart), made by tool/make_feel_sounds.py.
+     - assets/sounds/
+@@ -216,8 +211,6 @@ flutter:
      - assets/skills/dsh-go-plugin/
      - assets/skills/dsh-go-guide/
      - assets/skills/dsh-go-support/

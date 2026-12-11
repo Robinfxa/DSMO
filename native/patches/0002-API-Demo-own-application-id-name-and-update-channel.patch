@@ -1,38 +1,43 @@
-From bd1ac36a0097d2ba9b45e25d4dda909b6d0d909c Mon Sep 17 00:00:00 2001
+From a5466a21773369a3af9978a76ddafb9b6adfd60a Mon Sep 17 00:00:00 2001
 From: API Demo <api-demo@users.noreply.github.com>
 Date: Wed, 18 Nov 2026 04:36:12 -0500
-Subject: [PATCH 02/12] API Demo: own application id, name and update channel
+Subject: [PATCH 02/15] API Demo: own application id, name and update channel
 
 Installs beside DSH Go (applicationId, overridable with
 -PapiDemoApplicationId), shows as API Demo, and checks our own releases
 instead of DSH Go's. The Kotlin namespace is unchanged on purpose: the
 patch stays small.
 ---
- app/android/app/build.gradle.kts  | 4 ++--
+ app/android/app/build.gradle.kts  | 8 ++++----
  app/lib/update/update_config.dart | 7 +++++--
- 2 files changed, 7 insertions(+), 4 deletions(-)
+ 2 files changed, 9 insertions(+), 6 deletions(-)
 
 diff --git a/app/android/app/build.gradle.kts b/app/android/app/build.gradle.kts
-index 75e4a1c6..6619a1cd 100644
+index c16982882..82d4beda8 100644
 --- a/app/android/app/build.gradle.kts
 +++ b/app/android/app/build.gradle.kts
-@@ -72,9 +72,9 @@ android {
+@@ -117,12 +117,12 @@ android {
      }
  
      defaultConfig {
 -        applicationId = "io.github.ccch1mneyyy.dsh_app"
 +        applicationId = (project.findProperty("apiDemoApplicationId") as String?) ?: "io.github.apidemo.app"
-         if (sideBuild) applicationIdSuffix = sideSuffix
--        manifestPlaceholders["appLabel"] = if (sideBuild) "DSH Go 测试" else "DSH Go"
-+        manifestPlaceholders["appLabel"] = if (sideBuild) "API Demo 测试" else "API Demo"
+         if (variantSuffix.isNotEmpty()) applicationIdSuffix = variantSuffix
+         manifestPlaceholders["appLabel"] = when {
+-            runBuild -> "DSH Run"
+-            sideBuild -> "DSH Go 测试"
+-            else -> "DSH Go"
++            runBuild -> "API Demo Run"
++            sideBuild -> "API Demo 测试"
++            else -> "API Demo"
+         }
          // java.nio.file (symlinks while unpacking the rootfs) needs API 26.
          minSdk = 26
-         // Target 28 like Termux, so the API 29+ exec restriction on app-private
 diff --git a/app/lib/update/update_config.dart b/app/lib/update/update_config.dart
-index 896d761f..2a8ef892 100644
+index bae404a5d..f1555f1db 100644
 --- a/app/lib/update/update_config.dart
 +++ b/app/lib/update/update_config.dart
-@@ -21,7 +21,8 @@
+@@ -19,7 +19,8 @@
  library;
  
  /// GitHub repository the releases live in.
@@ -42,17 +47,17 @@ index 896d761f..2a8ef892 100644
  
  /// `releases/latest` of the REST API: tag, notes, assets with sizes and
  /// SHA-256 digests. Unauthenticated: 60 requests per hour per IP.
-@@ -45,7 +46,9 @@ const updateMirrorOrigin = 'https://go.dshtui.com';
+@@ -43,7 +44,9 @@ const updateMirrorOrigin = 'https://go.chimneys.ai';
  /// Our public copy of the release files (an R2 bucket): `/update.json`, the
  /// latest public manifest with absolute asset URLs, and
  /// `/download/<version>/<file>` for every file of every release.
--const updateDownloadOrigin = 'https://dl.dshtui.com';
+-const updateDownloadOrigin = 'https://dl.chimneys.ai';
 +// API Demo: no download mirror of our own; an empty origin means GitHub releases
 +// of [updateRepo] only (buildUpdateSources drops the self-hosted feed).
 +const updateDownloadOrigin = '';
  
- /// The beta channel: `<origin>/beta/update.json` and `<origin>/beta/<version>/<file>`,
- /// both behind `Authorization: Bearer <token>`. The token is compiled into beta
+ /// Standalone preview track (`DSH Run`, package `...dsh_app.run`): serves its
+ /// own manifest at `/run/update.json` and files under `/run/<version>/`.
 -- 
 2.50.1 (Apple Git-155)
 

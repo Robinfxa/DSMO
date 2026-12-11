@@ -1,7 +1,7 @@
-From ad6229e9e2550c7f09cfaecb09d8ee5d2792476d Mon Sep 17 00:00:00 2001
+From 8879f46c69b38fb1ef3ed12c6423b5ef2bddf9d1 Mon Sep 17 00:00:00 2001
 From: API Demo <api-demo@users.noreply.github.com>
 Date: Wed, 18 Nov 2026 04:36:12 -0500
-Subject: [PATCH 01/12] =?UTF-8?q?API=20Demo:=20bundled=20page=20as=20the?=
+Subject: [PATCH 01/15] =?UTF-8?q?API=20Demo:=20bundled=20page=20as=20the?=
  =?UTF-8?q?=20home=20in=20=E7=BD=91=E9=A1=B5=E6=A8=A1=E5=BC=8F's=20place?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -16,7 +16,7 @@ default 界面. The native interface stays one switch away.
  2 files changed, 6 insertions(+), 5 deletions(-)
 
 diff --git a/app/lib/state/ui_mode_state.dart b/app/lib/state/ui_mode_state.dart
-index cea5bc04..1b58982c 100644
+index cea5bc040..1b58982c3 100644
 --- a/app/lib/state/ui_mode_state.dart
 +++ b/app/lib/state/ui_mode_state.dart
 @@ -31,7 +31,7 @@ enum UiMode {
@@ -43,19 +43,19 @@ index cea5bc04..1b58982c 100644
        // No preferences backend (tests) or an unreadable store: native.
      }
 diff --git a/app/lib/ui/web/mode_home.dart b/app/lib/ui/web/mode_home.dart
-index 2074503c..ff8d7300 100644
+index de2c94362..4fd3fb1f6 100644
 --- a/app/lib/ui/web/mode_home.dart
 +++ b/app/lib/ui/web/mode_home.dart
-@@ -17,7 +17,7 @@ import '../shell/home_shell.dart';
- import '../shell/page_frame.dart';
- import '../theme/app_icons.dart';
+@@ -13,7 +13,7 @@ import '../../state/ui_mode_state.dart';
+ import '../modes/mode_switch.dart';
+ import '../shell/home_shell.dart';
  import '../theme/theme.dart';
 -import 'web_home.dart';
 +import '../../api_demo/api_demo_home.dart';
  import 'web_target.dart';
  
  /// The app's home in the chosen 界面.
-@@ -56,7 +56,7 @@ class _ModeHomeState extends ConsumerState<ModeHome> {
+@@ -53,7 +53,7 @@ class _ModeHomeState extends ConsumerState<ModeHome> {
      final Widget home = mode.web
          ? KeyedSubtree(
              key: const ValueKey(UiMode.web),

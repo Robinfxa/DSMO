@@ -1,7 +1,7 @@
-From 8ea00939a81c18f38c028f9b0ebd414b2798337e Mon Sep 17 00:00:00 2001
+From 61505b0880736747e539b81e1491f6e9948333d7 Mon Sep 17 00:00:00 2001
 From: API Demo <api-demo@users.noreply.github.com>
 Date: Wed, 18 Nov 2026 16:37:25 -0500
-Subject: [PATCH 07/12] API Demo: import DeepSeek chat history as real sessions
+Subject: [PATCH 07/15] API Demo: import DeepSeek chat history as real sessions
 
 dsh-go-bridge gets GET|POST /dsh-go/v1/sessions/import (capability
 session-import). The page parses the export and sends normalized
@@ -23,19 +23,19 @@ dsh-Go-patched 0.2.2-rc.1 both pass).
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01EvNzunV3oTNc3v18wvhEA9
 ---
- runtime/bridge/dsh-go-bridge/lib/index.js     |   7 +-
+ runtime/bridge/dsh-go-bridge/lib/index.js     |  12 +-
  .../dsh-go-bridge/lib/session-import.js       | 247 ++++++++++++++++++
  runtime/bridge/dsh-go-bridge/package.json     |   1 +
  runtime/tests/bridge-http-errors.test.mjs     |   2 +-
  runtime/tests/session-import-live.py          | 124 +++++++++
  runtime/tests/session-import.test.mjs         | 140 ++++++++++
- 6 files changed, 519 insertions(+), 2 deletions(-)
+ 6 files changed, 524 insertions(+), 2 deletions(-)
  create mode 100644 runtime/bridge/dsh-go-bridge/lib/session-import.js
  create mode 100644 runtime/tests/session-import-live.py
  create mode 100644 runtime/tests/session-import.test.mjs
 
 diff --git a/runtime/bridge/dsh-go-bridge/lib/index.js b/runtime/bridge/dsh-go-bridge/lib/index.js
-index a14d55e0..a8b06359 100644
+index 0375c0d56..b8adbfd27 100644
 --- a/runtime/bridge/dsh-go-bridge/lib/index.js
 +++ b/runtime/bridge/dsh-go-bridge/lib/index.js
 @@ -5,6 +5,8 @@
@@ -47,15 +47,7 @@ index a14d55e0..a8b06359 100644
  //
  //   /dsh-go/v1/{contributions,views,invoke,assets} + WS /dsh-go/v1/stream
  //                               native plugin protocol v1 (docs/design/native-plugins-protocol.md),
-@@ -25,6 +27,7 @@ import { get as httpsGet } from "node:https";
- import { createPluginConfig, pluginConfigUnavailable } from "./plugin-config.js";
- import { injectPromiseWithResolvers } from "./web-promise.js";
- import { createSessionDeletion, sessionDeletionUnavailable } from "./session-deletion.js";
-+import { createSessionImport } from "./session-import.js";
- import { createSpeechRoutes } from "./speech.js";
- import { createCompanionRoutes } from "./companion/routes.js";
- import { createCompanionPromptContext, FULL_PRESET } from './companion/prompt-context.js';
-@@ -45,7 +48,7 @@ const GUARD_PROBE_TTL_MS = 10000;
+@@ -44,7 +46,7 @@ const GUARD_PROBE_TTL_MS = 10000;
  const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
  const CAPABILITIES = [
    "inventory", "occupancy", "native-ui", "native-stream", "native-media", "native-files",
@@ -64,25 +56,31 @@ index a14d55e0..a8b06359 100644
    "speech",
  ];
  const ORIGINAL = Symbol.for("cordis.original");
-@@ -397,6 +400,7 @@ export function apply(ctx, config) {
-     const nativeRoutes = createNativeRoutes(native);
-     pluginConfig = createPluginConfig(webCtx, { readBody, send });
-     const sessionDeletion = createSessionDeletion(webCtx, { readBody, send });
-+    const sessionImport = createSessionImport(webCtx, { readBody, send });
-     const speechRoutes = createSpeechRoutes(webCtx, { send, fetch: options.speech?.fetch, apiKeyEnv: options.speech?.apiKeyEnv });
-     webCtx.effect(() => () => speechRoutes.dispose(), "dsh-go-bridge: speech routes");
-     const companionRoutes = createCompanionRoutes({ send, store: companionStore, recall: companionRecall, signals: companionSignals, ctx: webCtx, promptContext: companionPrompt });
-@@ -419,6 +423,7 @@ export function apply(ctx, config) {
-       const url = new URL(req.url ?? "/", "http://dsh-go.invalid");
-       const path = url.pathname;
-       if (await sessionDeletion.handle(req, res, path)) return;
-+      if (await sessionImport.handle(req, res, path)) return;
-       if (await pluginConfig.handle(req, res, path)) return;
-       if (await speechRoutes.handle(req, res, path)) return;
-       if (await companionRoutes.handle(req, res, path)) return;
+@@ -480,6 +482,11 @@ export function apply(ctx, config) {
+     const getSessionDeletion = () => sessionDeletionPromise ??= import("./session-deletion.js")
+       .then(({ createSessionDeletion }) => createSessionDeletion(webCtx, { readBody, send }))
+       .catch((error) => { sessionDeletionPromise = undefined; throw error; });
++    // API Demo: /dsh-go/v1/sessions/import (session-import.js), loaded on first use.
++    let sessionImportPromise;
++    const getSessionImport = () => sessionImportPromise ??= import("./session-import.js")
++      .then(({ createSessionImport }) => createSessionImport(webCtx, { readBody, send }))
++      .catch((error) => { sessionImportPromise = undefined; throw error; });
+     const getSpeechRoutes = () => speechRoutesPromise ??= import("./speech.js")
+       .then(({ createSpeechRoutes }) => {
+         const routes = createSpeechRoutes(webCtx, { send, fetch: options.speech?.fetch, apiKeyEnv: options.speech?.apiKeyEnv });
+@@ -530,6 +537,9 @@ export function apply(ctx, config) {
+       if (path === `${SESSIONS_ROOT}/deletion` || path === `${SESSIONS_ROOT}/delete`) {
+         if (await (await getSessionDeletion()).handle(req, res, path)) return;
+       }
++      if (path === `${SESSIONS_ROOT}/import`) {
++        if (await (await getSessionImport()).handle(req, res, path)) return;
++      }
+       if (path === PLUGIN_CONFIG_BASE || path.startsWith(`${PLUGIN_CONFIG_BASE}/`)) {
+         if (req.method === "POST" && (req.aborted || (req.destroyed && !req.complete))) return;
+         if (await (await getPluginConfig()).handle(req, res, path)) return;
 diff --git a/runtime/bridge/dsh-go-bridge/lib/session-import.js b/runtime/bridge/dsh-go-bridge/lib/session-import.js
 new file mode 100644
-index 00000000..bd27999f
+index 000000000..bd27999fe
 --- /dev/null
 +++ b/runtime/bridge/dsh-go-bridge/lib/session-import.js
 @@ -0,0 +1,247 @@
@@ -334,7 +332,7 @@ index 00000000..bd27999f
 +  };
 +}
 diff --git a/runtime/bridge/dsh-go-bridge/package.json b/runtime/bridge/dsh-go-bridge/package.json
-index f71577da..0e47115c 100644
+index 80d867e53..aaaaa9d24 100644
 --- a/runtime/bridge/dsh-go-bridge/package.json
 +++ b/runtime/bridge/dsh-go-bridge/package.json
 @@ -15,6 +15,7 @@
@@ -343,10 +341,10 @@ index f71577da..0e47115c 100644
      "lib/session-deletion.js",
 +    "lib/session-import.js",
      "lib/speech.js",
+     "lib/usage.js",
      "lib/config-source.js",
-     "lib/client.js",
 diff --git a/runtime/tests/bridge-http-errors.test.mjs b/runtime/tests/bridge-http-errors.test.mjs
-index 8bb1f287..8403c2e7 100644
+index 8bb1f287f..8403c2e76 100644
 --- a/runtime/tests/bridge-http-errors.test.mjs
 +++ b/runtime/tests/bridge-http-errors.test.mjs
 @@ -217,7 +217,7 @@ test('capabilities advertise implemented families independently of service avail
@@ -360,7 +358,7 @@ index 8bb1f287..8403c2e7 100644
    assert.equal(response.headers.get('cache-control'), 'no-store');
 diff --git a/runtime/tests/session-import-live.py b/runtime/tests/session-import-live.py
 new file mode 100644
-index 00000000..13cce2fc
+index 000000000..13cce2fcb
 --- /dev/null
 +++ b/runtime/tests/session-import-live.py
 @@ -0,0 +1,124 @@
@@ -490,7 +488,7 @@ index 00000000..13cce2fc
 +  print("PASS: real Host import, list titles and dates, restart, re-import skip, continued chat history", flush=True)
 diff --git a/runtime/tests/session-import.test.mjs b/runtime/tests/session-import.test.mjs
 new file mode 100644
-index 00000000..16531ff7
+index 000000000..16531ff7d
 --- /dev/null
 +++ b/runtime/tests/session-import.test.mjs
 @@ -0,0 +1,140 @@

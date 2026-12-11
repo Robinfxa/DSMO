@@ -19,7 +19,8 @@ folder names, and the usage statistics, which go to dsh-Go's server.
 The app's own folders move with the name: Download/DSMO, Pictures/DSMO, Movies/DSMO
 (the Kotlin constants, the Dart paths shown to the user, the agent's storage note and
 the strings that mention them change together). Also the app's identity: AppInfo name
-and wordmark, android:label, and the default applicationId (io.github.dsmo.app).
+and wordmark, the launcher label (build.gradle.kts appLabel, which AndroidManifest
+uses), and the default applicationId (io.github.dsmo.app).
 """
 import json
 import os
@@ -31,6 +32,11 @@ from collections import OrderedDict
 KEEP = {
     # attribution and the upstream project
     'botsProjectHome', 'hubAboutAuthor', 'starPromptTitle', 'starPromptBody', 'starSettingsTitle',
+    # the GitHub Star asks are for dsh-Go's repository, and its history is its own
+    'starPromptBody2', 'starPromptBody3', 'starPromptBody4', 'starMonthTitle', 'starMonthBody',
+    'stargazerBadgeDesc', 'companionGreetStargazer', 'easterEggTicketBody',
+    # dsh-Go's warning about fake copies of DSH Go names DSH Go's own download channels
+    'shellOfficialChannelsMessage',
     # dsh-Go's plugin protocol, its versions and its components
     'marketSectionAdapted', 'marketTierAdapted', 'marketFlagNotAdapted', 'marketFlagNotAdaptedBody',
     'marketRequiresApp', 'marketNeedsApp', 'plugslotsIssueNeedsApp', 'workshopMinApp',
@@ -81,7 +87,7 @@ def arb_parts(app):
         if not name.endswith('.arb'):
             continue
         path = os.path.join(parts, name)
-        raw = open(path, encoding='utf-8').read()
+        raw = open(path, encoding='utf-8', newline='').read()
         data = json.loads(raw, object_pairs_hook=OrderedDict)
         hit = False
         for k, v in data.items():
@@ -98,14 +104,14 @@ def arb_parts(app):
                 for old, new in pairs:
                     raw = raw.replace(f'"{k}": {json.dumps(old, ensure_ascii=False)}', f'"{k}": {json.dumps(new, ensure_ascii=False)}')
             assert json.loads(raw, object_pairs_hook=OrderedDict) == data, f'{name}: an edit did not apply'
-            open(path, 'w', encoding='utf-8').write(raw)
+            open(path, 'w', encoding='utf-8', newline='').write(raw)
     return changed
 
 
 def gen_dart(app, keys):
     for loc in ('zh', 'en'):
         path = os.path.join(app, 'lib', 'l10n', 'gen', f'app_localizations_{loc}.dart')
-        src = open(path, encoding='utf-8').read()
+        src = open(path, encoding='utf-8', newline='').read()
         blocks = src.split('  @override\n')
         for i, b in enumerate(blocks):
             m = re.match(r'\s*String (?:get )?(\w+)', b)
@@ -116,13 +122,13 @@ def gen_dart(app, keys):
                 if key != 'searchKwAbout':
                     b = phrases(NAME.sub('DSMO', b))
                 blocks[i] = b
-        open(path, 'w', encoding='utf-8').write('  @override\n'.join(blocks))
+        open(path, 'w', encoding='utf-8', newline='').write('  @override\n'.join(blocks))
 
 
 def gen_base(app, keys):
     """The abstract L10n class quotes each zh string in its doc comment."""
     path = os.path.join(app, 'lib', 'l10n', 'gen', 'app_localizations.dart')
-    lines, out, doc = open(path, encoding='utf-8').read().split('\n'), [], []
+    lines, out, doc = open(path, encoding='utf-8', newline='').read().split('\n'), [], []
     for line in lines:
         if line.lstrip().startswith('///'):
             doc.append(line)
@@ -134,7 +140,7 @@ def gen_base(app, keys):
                 doc = [d.replace(a, b) for d in doc]
         out += doc + [line]
         doc = []
-    open(path, 'w', encoding='utf-8').write('\n'.join(out + doc))
+    open(path, 'w', encoding='utf-8', newline='').write('\n'.join(out + doc))
 
 
 def android(root):
@@ -146,18 +152,18 @@ def android(root):
             path = os.path.join(res, d, name)
             if not name.endswith('.xml'):
                 continue
-            s = open(path, encoding='utf-8').read()
+            s = open(path, encoding='utf-8', newline='').read()
             # string values only, not resource names or comments
             ns = re.sub(r'(<string [^>]*>)(.*?)(</string>)', lambda m: m.group(1) + phrases(NAME.sub('DSMO', m.group(2))) + m.group(3), s, flags=re.S)
             if ns != s:
-                open(path, 'w', encoding='utf-8').write(ns)
+                open(path, 'w', encoding='utf-8', newline='').write(ns)
     kt = os.path.join(root, 'app', 'android', 'app', 'src', 'main', 'kotlin')
     for dirpath, _, files in os.walk(kt):
         for name in files:
             if not name.endswith('.kt'):
                 continue
             path = os.path.join(dirpath, name)
-            s = open(path, encoding='utf-8').read()
+            s = open(path, encoding='utf-8', newline='').read()
             # inside string literals only, never comments: "DSH Go", "DSH Go · …", Download/DSH-Go
             out = []
             for line in s.split('\n'):
@@ -166,7 +172,7 @@ def android(root):
                 out.append(line)
             ns = '\n'.join(out)
             if ns != s:
-                open(path, 'w', encoding='utf-8').write(ns)
+                open(path, 'w', encoding='utf-8', newline='').write(ns)
 
 
 # Dart literals naming the app or its folders (not comments, not dsh-Go internals).
@@ -179,20 +185,20 @@ DART = {
     'lib/share_code/conversation_html.dart': [("· DSH Go')", "· DSMO')")],
 }
 IDENTITY = {
-    'app/android/app/src/main/AndroidManifest.xml': [('android:label="API Demo"', 'android:label="DSMO"')],
-    'app/android/app/build.gradle.kts': [('?: "io.github.apidemo.app"', '?: "io.github.dsmo.app"')],
+    'app/android/app/build.gradle.kts': [('?: "io.github.apidemo.app"', '?: "io.github.dsmo.app"'),
+                                         ('"API Demo Run"', '"DSMO Run"'), ('"API Demo 测试"', '"DSMO 测试"'), ('-> "API Demo"', '-> "DSMO"')],
 }
 
 
 def literal_edits(root):
     for rel, edits in [(f'app/{k}', v) for k, v in DART.items()] + list(IDENTITY.items()):
         path = os.path.join(root, rel)
-        s = open(path, encoding='utf-8').read()
+        s = open(path, encoding='utf-8', newline='').read()
         for a, b in edits:
             if a not in s:
                 sys.exit(f'{rel}: "{a}" not found (dsh-Go changed; update rename_strings.py)')
             s = s.replace(a, b)
-        open(path, 'w', encoding='utf-8').write(s)
+        open(path, 'w', encoding='utf-8', newline='').write(s)
 
 
 def main():

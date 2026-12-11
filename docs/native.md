@@ -2,11 +2,11 @@
 
 决定 Q2：只维护改动的部分。对 dsh-Go 的改动分两类：
 
-- `native/patches/`：改 dsh-Go 已有文件的补丁，越小越好。现在 9 个；0001–0006 改 App，0007 给运行时里的 dsh-go-bridge 加了导入历史对话的接口，0008 把 App 改名为 DSMO，0009 关掉匿名统计。
+- `native/patches/`：改 dsh-Go 已有文件的补丁，越小越好。现在 15 个；0001–0006 改 App，0007 给运行时里的 dsh-go-bridge 加了导入历史对话的接口，0008 把 App 改名为 DSMO，0009 关掉匿名统计，0010 往后见下表。
 - `native/brand/`：DSMO 的图标和标志。`make_brand.py` 从同一个图形生成启动图标（含 dsh-Go 的几个备用图标）和 App 内标志的母版（`masters/`）；`apply.sh` 拷进 dsh-Go 后用 dsh-Go 自己的 `app/tool/make_brand_mark.py` 生成启动画面、关于页等处的标志。dsh-Go 的品牌图形不是 AGPL，所以必须换掉。
 - `native/overlay/`：新增的文件，原样拷进 dsh-Go。`apply.sh` 会拒绝覆盖已有文件。
 
-基线：`native/BASE`（dsh-Go v1.3.0，`da79802`，2026-11-21）。
+基线：`native/BASE`（dsh-Go v1.8.2，`2a5a851`，2026-12-11；2026-12-10 从 v1.3.0 跟进上来）。
 
 ## 补丁
 
@@ -17,11 +17,11 @@
 | 0003 资源 | `pubspec.yaml` 声明 `assets/api_demo/` |
 | 0004 一套界面 | `ui_mode_state.dart`：不再提供原生聊天界面，存下的「原生界面」选择被忽略；`pet_prefs.dart`：宠物先隐藏。其余原生页面逐步改成网页，进度见 [native-pages.md](native-pages.md) |
 | 0005 DS Bot 通知 | `bot_alerts.dart`：加一个 `dsBotTapHandler`，点 DS Bot 的通知时先交给 DSMO 首页，由网页打开对应的 Bot 或群聊 |
-| 0006 首次启动交给网页 | `root_gate.dart`：步骤和顺序仍由 RootGate 决定，但不再显示原生的 OnboardingFlow，而是把当前步骤和回调发布到 `api_demo_setup.dart`，由网页画出来；在网页的远程主机页切到一台主机即完成首次启动；首次启动和首页用同一个页面，不再切换 |
-| 0007 导入历史对话 | `runtime/bridge/dsh-go-bridge`：新增 `lib/session-import.js`（`GET|POST /dsh-go/v1/sessions/import`，能力名 `session-import`），把 DeepSeek 等网页导出的对话写成引擎里真正的会话；加了测试 `runtime/tests/session-import.test.mjs` 和真机测试 `session-import-live.py`。不改 DSH 本身，见下面「导入历史对话」 |
-| 0008 改名 DSMO | 由 `native/brand/rename_strings.py` 生成（换 dsh-Go 版本时重跑它，不要手工合并）：`AppInfo` 的名称和字标、`android:label`、默认包名 `io.github.dsmo.app`；界面文案（中英文 75 条）、安卓字符串和通知标题里的「DSH Go」改成 DSMO，系统设置的无障碍列表里显示「DSMO 手机操控」；App 自己的文件夹改成「下载/DSMO」「图片/DSMO」「视频/DSMO」（常量、显示的路径、给智能体的存储说明一起改）。仍然写 DSH Go 的：原作者署名、dsh-Go 插件协议和它的版本要求、两个 App 都能打开的分享格式、匿名使用统计（发到 dsh-Go 的服务器）、给 AI 的 dsh-Go 使用说明 |
+| 0006 首次启动交给网页 | `root_gate.dart`：步骤和顺序仍由 RootGate 决定，但不再显示原生的 OnboardingFlow，而是把当前步骤和回调发布到 `api_demo_setup.dart`，由网页画出来；在网页的远程主机页切到一台主机即完成首次启动；首次启动和首页用同一个页面，不再切换。dsh-Go 1.8 新加的两步——DSH Go 的「官方渠道」提醒和「精简模式」——网页里没有，RootGate 走到时直接按「继续」过去（不收起任何功能） |
+| 0007 导入历史对话 | `runtime/bridge/dsh-go-bridge`：新增 `lib/session-import.js`（`GET|POST /dsh-go/v1/sessions/import`，能力名 `session-import`；和桥的其他服务一样第一次用到时才加载），把 DeepSeek 等网页导出的对话写成引擎里真正的会话；加了测试 `runtime/tests/session-import.test.mjs` 和真机测试 `session-import-live.py`。不改 DSH 本身，见下面「导入历史对话」 |
+| 0008 改名 DSMO | 由 `native/brand/rename_strings.py` 生成（换 dsh-Go 版本时重跑它，不要手工合并）：`AppInfo` 的名称和字标、`android:label`、默认包名 `io.github.dsmo.app`；界面文案（中英文 89 条）、安卓字符串和通知标题里的「DSH Go」改成 DSMO，系统设置的无障碍列表里显示「DSMO 手机操控」；App 自己的文件夹改成「下载/DSMO」「图片/DSMO」「视频/DSMO」（常量、显示的路径、给智能体的存储说明一起改）。仍然写 DSH Go 的：原作者署名和求 Star（Star 是给 dsh-Go 仓库的）、冒充 DSH Go 的盗版提醒、dsh-Go 插件协议和它的版本要求、两个 App 都能打开的分享格式、匿名使用统计（发到 dsh-Go 的服务器）、给 AI 的 dsh-Go 使用说明 |
 | 0009 不发匿名统计 | `usage_net.dart`：dsh-Go 的匿名统计发到它自己的服务器（go.dshtui.com），DSMO 默认不统计也不发送；只有构建时用 `--dart-define=DSH_USAGE_ENDPOINT=` 指定了自己的地址才会开启，欢迎页的开关也随之出现 |
-| 0013 分叉时分块写盘 | 给 DSH 引擎加一个补丁 `runtime/patches/dsmo-materialize-chunked.diff`（登记在 `series` 末尾、`pins.json` 的 0.2.2-rc.1 和安卓补丁集里）：新会话第一次写盘（重新生成 / 修改重发 / 分叉都会把整段记录复制成新会话）不再把整段记录拼成一个字符串、整块压缩，改成每约 1 MB 一个独立的压缩块。长对话一分叉，内存里曾同时有好几份完整记录，手机上把引擎的 2 GB 撑爆；改后 92 MB 的对话分叉峰值从 +640 MB 降到 +250 MB。格式不变（追加本来就是一块一块的）。换 DSH 版本时要重新核对 pins |
+| 0013 分叉时分块写盘 | 给 DSH 引擎加一个补丁 `runtime/patches/dsmo-materialize-chunked.diff`（`series` 里排在公共链末尾、鸿蒙专用补丁之前；`pins.json` 的 0.2.2-rc.1，安卓和鸿蒙两个补丁集都登记——上游要求安卓链是鸿蒙链的前缀，所以排在它后面、改同一个文件的三个鸿蒙补丁的 pins 也跟着重算）：新会话第一次写盘（重新生成 / 修改重发 / 分叉都会把整段记录复制成新会话）不再把整段记录拼成一个字符串、整块压缩，改成每约 1 MB 一个独立的压缩块。长对话一分叉，内存里曾同时有好几份完整记录，手机上把引擎的 2 GB 撑爆；改后 92 MB 的对话分叉峰值从 +640 MB 降到 +250 MB。格式不变（追加本来就是一块一块的）。换 DSH 版本或上游又给 `dsh-session-persistence-jsonl` 加补丁时，要在上游整条链之后重新生成这个 diff 和 pins，再跑 `python3 -m unittest runtime/tests/test_patch_dsh.py` |
 | 0014 引擎内存上限 | `PerformanceRules.oldSpaceMiB`：引擎（Node）的堆上限从「手机内存的 1/4，最多 2 GB」改成「1/3，最多 4 GB」——8 GB 手机 2688 MB，12 GB 及以上 4096 MB，6 GB 手机约 2 GB。仍按手机内存自动算；是上限不是占用，大部分内存仍留给系统和界面。长对话在 8 GB 以上的手机上不再卡在 2 GB |
 | 0015 修复引擎文件 | `RuntimeController.install(force = true)` / `RuntimeBridge.install(force: true)`：引擎能启动时也走 dsh-Go 原本只在启动失败后才做的「同版本修复」——把 APK 里的引擎重新解压，只换引擎目录（`/opt/dsh`、`/opt/node` 等，`ENGINE_PATHS`），`/root`（对话、设置、插件）不动。`EngineControl.repairEngine`：停引擎 → 修复 → 按当前模式重启。给直接改写引擎文件的插件（如 dsh-go-purge 改 32 个引擎包）准备的退路，以前只能「重置运行环境」，会连对话一起删。桥 `engine.repair` |
 
@@ -92,6 +92,14 @@ native/apply.sh <dsh-Go>      # git am --3way：小冲突会自动合并
 ```
 
 停在冲突时：解决后 `git am --continue`，然后在这个仓库里用 `git format-patch` 重新导出补丁、更新 `native/BASE`。overlay 文件如果因为上游改了接口编译不过，就改 overlay——补丁保持不动。
+
+从 v1.3.0 跟到 v1.8.2（2026-12-10）时踩过的：
+
+- **0008 不要合并**：`git am --skip` 掉，在上一个补丁之上跑 `native/brand/rename_strings.py <dsh-Go>` 再提交。新增的文案要看一遍，该写 DSH Go 的加进脚本的 `KEEP`。
+- **CRLF 文件**：上游有些文件是 Windows 换行（如 `root_gate.dart`），整个文件会显示成冲突。先转成 LF 打补丁、再转回 CRLF；`apply.sh` 用 `git am --keep-cr`，否则补丁里的 `\r` 被吃掉，打不上。
+- **0013 的 pins**：见上表 0013。
+- **测试替身**：0015 给 `RuntimeBridge.install` 加了 `force` 参数，上游新加的、重写 `install` 的测试替身也要跟着加。
+- overlay 编译不过的那次是 `shareLandingRoute` 改成了 `shareLandingRoutes`（新旧两个分享域名）。
 
 ## 前端热更新（早期快速迭代用）
 

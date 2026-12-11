@@ -1,7 +1,8 @@
-From 51e6cc21909e8c969bc4d09c44b193e824827b20 Mon Sep 17 00:00:00 2001
+From 2ea30f0a64781d4436067eff776bbea4cc833461 Mon Sep 17 00:00:00 2001
 From: DSMO <dsmo@users.noreply.github.com>
 Date: Sat, 28 Nov 2026 09:40:58 -0500
-Subject: [PATCH] DSMO: repair the engine files without resetting the runtime
+Subject: [PATCH 15/15] DSMO: repair the engine files without resetting the
+ runtime
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -21,14 +22,15 @@ stops DSH, repairs, and starts it again in the current mode.
  app/lib/runtime/runtime_bridge.dart                |  7 +++++--
  app/lib/runtime/runtime_state.dart                 |  7 +++++++
  app/lib/state/engine_control.dart                  |  9 +++++++++
+ .../phone/phone_skills_install_recovery_test.dart  |  2 +-
  .../state/read_list_runtime_lifecycle_test.dart    |  2 +-
- 6 files changed, 36 insertions(+), 8 deletions(-)
+ 7 files changed, 37 insertions(+), 9 deletions(-)
 
 diff --git a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/RuntimeController.kt b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/RuntimeController.kt
-index 965805ae..ccf8777a 100644
+index 9a8132698..d126a977f 100644
 --- a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/RuntimeController.kt
 +++ b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/RuntimeController.kt
-@@ -254,11 +254,17 @@ class RuntimeController private constructor(private val app: Context) : DshProce
+@@ -357,12 +357,18 @@ class RuntimeController private constructor(private val app: Context) : DshProce
          return if (active) runSafe else safeState == SafeState.ON
      }
  
@@ -41,6 +43,7 @@ index 965805ae..ccf8777a 100644
 +     * engine paths are replaced; /root (conversations, settings, plugins) stays. DSH must be stopped.
 +     */
 +    @Synchronized fun install(dropKept: Boolean = false, force: Boolean = false, onDone: (Throwable?) -> Unit) {
+         if (safShare.state.runtimeBlocked) return onDone(RootMaintenanceActiveException())
          if (phase == Phase.INSTALLING) return onDone(null)
          val current = runCatching { installer.isCurrent() }.getOrElse { return onDone(it) }
 -        if (current && phase != Phase.ERROR && !resetting) {
@@ -49,7 +52,7 @@ index 965805ae..ccf8777a 100644
              if (phase == Phase.NOT_INSTALLED) setPhase(Phase.INSTALLED)
              return onDone(null)
          }
-@@ -268,7 +274,7 @@ class RuntimeController private constructor(private val app: Context) : DshProce
+@@ -372,7 +378,7 @@ class RuntimeController private constructor(private val app: Context) : DshProce
          setPhase(Phase.INSTALLING)
          worker.execute {
              try {
@@ -59,10 +62,10 @@ index 965805ae..ccf8777a 100644
                  if (installer.rootfs.exists() &&
                      !DshProcess(app, manifest, installer.rootfs, this).killStrays()) {
 diff --git a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/RuntimePlugin.kt b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/RuntimePlugin.kt
-index 6a7ae975..5f1052b6 100644
+index b82314844..24e6c7198 100644
 --- a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/RuntimePlugin.kt
 +++ b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/RuntimePlugin.kt
-@@ -131,7 +131,10 @@ class RuntimePlugin :
+@@ -141,7 +141,10 @@ class RuntimePlugin :
                      .putExtra("upgrade", controller.status()["installedVersion"] != null)
                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) appContext.startForegroundService(intent)
                  else appContext.startService(intent)
@@ -75,10 +78,10 @@ index 6a7ae975..5f1052b6 100644
                          Intent(appContext, DshService::class.java).setAction(DshService.ACTION_INSTALL_DONE)
                              .putExtra(DshService.EXTRA_INSTALL_OK, error == null),
 diff --git a/app/lib/runtime/runtime_bridge.dart b/app/lib/runtime/runtime_bridge.dart
-index 609bcfde..b5950bc4 100644
+index 8aa7174b4..41a444f17 100644
 --- a/app/lib/runtime/runtime_bridge.dart
 +++ b/app/lib/runtime/runtime_bridge.dart
-@@ -633,8 +633,11 @@ class RuntimeBridge {
+@@ -653,8 +653,11 @@ class RuntimeBridge {
        _methods.invokeMethod<void>('cancelManagedSkill', {'requestId': requestId});
  
    /// [dropKept]: give up what a reset kept but cannot be put back.
@@ -93,7 +96,7 @@ index 609bcfde..b5950bc4 100644
    /// [phoneStorage] mounts the phone's shared storage at /sdcard (needs [requestStorage] first).
    /// [mode] null keeps the current mode; [EngineMode.normal] while in safe mode starts the
 diff --git a/app/lib/runtime/runtime_state.dart b/app/lib/runtime/runtime_state.dart
-index 30ef89b9..fceaeb61 100644
+index 2699ac350..be1d3d89d 100644
 --- a/app/lib/runtime/runtime_state.dart
 +++ b/app/lib/runtime/runtime_state.dart
 @@ -180,6 +180,13 @@ class LocalRuntimeController extends Notifier<LocalRuntimeState> {
@@ -111,10 +114,10 @@ index 30ef89b9..fceaeb61 100644
    Future<void> installDroppingKept() {
      ref.read(readListCredentialEpochProvider.notifier).advance();
 diff --git a/app/lib/state/engine_control.dart b/app/lib/state/engine_control.dart
-index f4b8828b..77a8009b 100644
+index df6879932..537fc0893 100644
 --- a/app/lib/state/engine_control.dart
 +++ b/app/lib/state/engine_control.dart
-@@ -42,6 +42,15 @@ abstract final class EngineControl {
+@@ -70,6 +70,15 @@ abstract final class EngineControl {
      }
    }
  
@@ -127,11 +130,24 @@ index f4b8828b..77a8009b 100644
 +    if (!await _restart(container)) throw PlatformException(code: 'runtime_not_stopped_after_recovery');
 +  }
 +
-   /// Starts the engine unless it is already starting or running.
+   /// Starts the engine unless it is already starting, running, or locked by
+   /// rootfs maintenance mode.
    static Future<void> ensureStarted(ProviderContainer container) async {
-     final phase = container.read(localRuntimeProvider).status.phase;
+diff --git a/app/test/phone/phone_skills_install_recovery_test.dart b/app/test/phone/phone_skills_install_recovery_test.dart
+index b1ad5994b..736a61807 100644
+--- a/app/test/phone/phone_skills_install_recovery_test.dart
++++ b/app/test/phone/phone_skills_install_recovery_test.dart
+@@ -118,7 +118,7 @@ class _Runtime extends RuntimeBridge {
+   Future<RuntimeLogSnapshot> logSnapshot({int lines = 300}) async => const RuntimeLogSnapshot([], 0);
+ 
+   @override
+-  Future<void> install({bool dropKept = false}) async {
++  Future<void> install({bool dropKept = false, bool force = false}) async {
+     installs++;
+     report(RuntimeStatus(phase: RuntimePhase.installing, installedVersion: current.installedVersion));
+   }
 diff --git a/app/test/state/read_list_runtime_lifecycle_test.dart b/app/test/state/read_list_runtime_lifecycle_test.dart
-index 76d33be4..302f2309 100644
+index 76d33be45..302f2309b 100644
 --- a/app/test/state/read_list_runtime_lifecycle_test.dart
 +++ b/app/test/state/read_list_runtime_lifecycle_test.dart
 @@ -36,7 +36,7 @@ class _Bridge extends RuntimeBridge {

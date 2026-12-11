@@ -1,7 +1,7 @@
-From c0e37dbc063a8fcec5f74bd0d6b3b5b7c16f4142 Mon Sep 17 00:00:00 2001
+From bec7aee95bcc43b476d6c7239ac350b9bd8b159b Mon Sep 17 00:00:00 2001
 From: DSMO <dsmo@users.noreply.github.com>
 Date: Fri, 20 Nov 2026 03:50:42 -0500
-Subject: [PATCH 11/12] DSMO: import long conversations in parts
+Subject: [PATCH 11/15] DSMO: import long conversations in parts
 
 A conversation over 4000 messages (or bigger than one request may be)
 now comes in parts: {..., part: {index, count}} with the same sourceId,
@@ -20,7 +20,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  2 files changed, 165 insertions(+), 11 deletions(-)
 
 diff --git a/runtime/bridge/dsh-go-bridge/lib/session-import.js b/runtime/bridge/dsh-go-bridge/lib/session-import.js
-index bd27999f..b14f84b8 100644
+index bd27999fe..b14f84b89 100644
 --- a/runtime/bridge/dsh-go-bridge/lib/session-import.js
 +++ b/runtime/bridge/dsh-go-bridge/lib/session-import.js
 @@ -1,13 +1,20 @@
@@ -205,7 +205,7 @@ index bd27999f..b14f84b8 100644
            // Never send filesystem paths or engine stacks to clients.
            ctx.logger?.warn?.(`session import: ${error?.name ?? "Error"}: ${error?.message ?? error}`);
 diff --git a/runtime/tests/session-import.test.mjs b/runtime/tests/session-import.test.mjs
-index 16531ff7..58fa4ff8 100644
+index 16531ff7d..58fa4ff84 100644
 --- a/runtime/tests/session-import.test.mjs
 +++ b/runtime/tests/session-import.test.mjs
 @@ -1,6 +1,9 @@

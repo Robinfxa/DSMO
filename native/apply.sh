@@ -5,7 +5,8 @@
 #   native/apply.sh <path-to-dsh-go> [--skip-web]
 #
 # 1. checks the dsh-Go commit the patches were written against
-# 2. `git am` the patches in native/patches/ (3-way, so small upstream drift merges)
+# 2. `git am` the patches in native/patches/ (3-way, so small upstream drift merges; --keep-cr
+#    because some dsh-Go files use CRLF and their patches carry the \r)
 # 3. copies native/overlay/ (new files only, e.g. app/lib/api_demo/) into the checkout
 # 4. builds web/ and copies web/dist into app/assets/api_demo/
 # 6. deletes what DSMO doesn't ship (binary files, which patch 0012 leaves out so the patch
@@ -40,7 +41,7 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 
 echo "→ patches"
-git -c user.name="DSMO" -c user.email="dsmo@users.noreply.github.com" am --3way "$here"/patches/*.patch
+git -c user.name="DSMO" -c user.email="dsmo@users.noreply.github.com" am --3way --keep-cr "$here"/patches/*.patch
 
 echo "→ overlay"
 (cd "$here/overlay" && find . -type f) | while read -r f; do

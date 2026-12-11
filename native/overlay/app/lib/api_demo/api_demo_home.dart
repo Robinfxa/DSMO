@@ -18,7 +18,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 import '../links/app_links.dart';
 import '../notify/notify_channel.dart' show NotifyTap;
 import '../share_code/share_codec.dart' show shareFileExtension;
-import '../share_code/share_link.dart' show shareLandingRoute, shareLinkHost;
+import '../share_code/share_link.dart' show shareLandingRoutes, shareLinkHost;
 import '../state/bots_state.dart' show dsBotTapRoom;
 import '../state/hosts_state.dart' show activeHostProvider;
 import '../state/update_state.dart' show appUpdateProvider;
@@ -203,7 +203,7 @@ class _ApiDemoHomeState extends ConsumerState<ApiDemoHome> with WidgetsBindingOb
     final router = ref.read(linkRouterProvider);
     _off
       ..add(router.registerLinkHandler(shareLinkHost, _shareLink))
-      ..add(router.registerLinkHandler(shareLandingRoute, _shareLink))
+      ..addAll([for (final route in shareLandingRoutes) router.registerLinkHandler(route, _shareLink)])
       ..add(router.registerFileHandler(shareFileExtension, _shareFile));
     // A notification tap, a launcher recent: the page opens that conversation.
     ref.listenManual(currentSessionProvider, (_, next) {

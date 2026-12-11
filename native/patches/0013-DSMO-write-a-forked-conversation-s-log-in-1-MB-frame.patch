@@ -1,7 +1,7 @@
-From 9ee3c6a7f7d1445ac82c158f0f59038540174410 Mon Sep 17 00:00:00 2001
+From 7a8ae661245f79d12e480d360ab8f8c6b369b02c Mon Sep 17 00:00:00 2001
 From: DSMO <dsmo@users.noreply.github.com>
 Date: Sun, 22 Nov 2026 22:03:01 -0500
-Subject: [PATCH 13/13] DSMO: write a forked conversation's log in 1 MB frames
+Subject: [PATCH 13/15] DSMO: write a forked conversation's log in 1 MB frames
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -12,20 +12,20 @@ Content-Transfer-Encoding: 8bit
 瞬时峰值从整段的好几倍降到几 MB。
 ---
  runtime/patches/dsmo-materialize-chunked.diff | 27 +++++++++++++++++++
- runtime/patches/pins.json                     | 11 +++++++-
- runtime/patches/series                        |  1 +
- 3 files changed, 38 insertions(+), 1 deletion(-)
+ runtime/patches/pins.json                     | 24 ++++++++++++-----
+ runtime/patches/series                        |  3 +++
+ 3 files changed, 47 insertions(+), 7 deletions(-)
  create mode 100644 runtime/patches/dsmo-materialize-chunked.diff
 
 diff --git a/runtime/patches/dsmo-materialize-chunked.diff b/runtime/patches/dsmo-materialize-chunked.diff
 new file mode 100644
-index 00000000..d422b9ae
+index 000000000..1efbb5bc8
 --- /dev/null
 +++ b/runtime/patches/dsmo-materialize-chunked.diff
 @@ -0,0 +1,27 @@
 +--- a/node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js
 ++++ b/node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js
-+@@ -3352,5 +3352,19 @@
++@@ -3360,5 +3360,19 @@
 +-		const body = eventLines(events) + "\n";
 +-		if (this.compression === "none") return header + body;
 +-		const headerFrame = await compressZstdFrame(header);
@@ -51,43 +51,89 @@ index 00000000..d422b9ae
 ++		if (batch.length > 0) frames.push(await compressZstdFrame(batch.join("\n") + "\n"));
 ++		return Buffer.concat(frames);
 diff --git a/runtime/patches/pins.json b/runtime/patches/pins.json
-index 0591d376..1eb198bb 100644
+index 116947453..d29869048 100644
 --- a/runtime/patches/pins.json
 +++ b/runtime/patches/pins.json
-@@ -78,6 +78,14 @@
+@@ -402,6 +402,14 @@
          }
        }
      },
 +    "dsmo-materialize-chunked.diff": {
 +      "0.2.2-rc.1": {
 +        "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js": {
-+          "after": "702eba295fb5c5482ef7cb9a1788d7196029617690e497b838e002b85cc833ac",
-+          "before": "267a53ae30ee0e6d33097f7c78fb94c25f905bbffb4896c258d856f1973bc4d3"
++          "after": "0580d868d9af99164ba8adc3dad4fcdd04a3ba0413bde0ed651789e79530c969",
++          "before": "8714888700f1508ffa212c5cdcd5650bf8c1ccb07014703120dc3fb0a825c7f2"
 +        }
 +      }
 +    },
-     "fork-default-effort.diff": {
+     "empty-tool-name-replay.diff": {
        "0.2.2-rc.1": {
-         "node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js": {
-@@ -2515,7 +2523,8 @@
-       "deepseek-refusal.diff",
-       "deepseek-unnamed-stream-error.diff",
-       "web-empty-reply-notice.diff",
--      "profile-root-installation-precedence.diff"
-+      "profile-root-installation-precedence.diff",
+         "node_modules/@deepseek-ai/dsh-llm-deepseek/lib/index.js": {
+@@ -2121,8 +2129,8 @@
+     "zzzzzzz-ohos-session-publication.diff": {
+       "0.2.2-rc.1": {
+         "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js": {
+-          "after": "ac3511a72c5225555c32995187f924246f8b51fd63f7681acaadc14a00d67ab9",
+-          "before": "8714888700f1508ffa212c5cdcd5650bf8c1ccb07014703120dc3fb0a825c7f2"
++          "after": "73a03b72fbc738db3b93fa1ffe3624c4bf03d67df67b55a8b502c23c02afef19",
++          "before": "0580d868d9af99164ba8adc3dad4fcdd04a3ba0413bde0ed651789e79530c969"
+         }
+       }
+     },
+@@ -2365,8 +2373,8 @@
+           "before": "9d73b140b01af528917e9a26dd31efe45b3430aecf90c788cd4cf004efda9f48"
+         },
+         "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js": {
+-          "after": "076c80e36815d10434e1aacd05511d6cd5efc81c6b2cc14418151ea52ecd7087",
+-          "before": "ac3511a72c5225555c32995187f924246f8b51fd63f7681acaadc14a00d67ab9"
++          "after": "61c73a0e99c860dd5dca2555c5b0f42037da19ad74edaeba600100ded38983bc",
++          "before": "73a03b72fbc738db3b93fa1ffe3624c4bf03d67df67b55a8b502c23c02afef19"
+         }
+       }
+     },
+@@ -2741,8 +2749,8 @@
+     "zzzzzzzzzzzz-ohos-runtime-capabilities.diff": {
+       "0.2.2-rc.1": {
+         "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js": {
+-          "after": "e41aefd237a3dea1a2a0a3c530d6ebdb192d8612e0ab85169b99b514bcd766ea",
+-          "before": "076c80e36815d10434e1aacd05511d6cd5efc81c6b2cc14418151ea52ecd7087"
++          "after": "1a62917a8ff00fc2fa3b532c983149cb189ea61274873bee39a3ff13e24b3f7c",
++          "before": "61c73a0e99c860dd5dca2555c5b0f42037da19ad74edaeba600100ded38983bc"
+         }
+       }
+     },
+@@ -3538,7 +3546,8 @@
+       "piai-interrupted-responses-usage.diff",
+       "piai-responses-completed-text-parts.diff",
+       "piai-anthropic-delta-input.diff",
+-      "piai-openai-chat-cache-evidence.diff"
++      "piai-openai-chat-cache-evidence.diff",
 +      "dsmo-materialize-chunked.diff"
      ],
      "ohos": [
        "cordis-effect-dispose-completion.diff",
+@@ -3794,6 +3803,7 @@
+       "piai-responses-completed-text-parts.diff",
+       "piai-anthropic-delta-input.diff",
+       "piai-openai-chat-cache-evidence.diff",
++      "dsmo-materialize-chunked.diff",
+       "ohos-attachment-publication.diff",
+       "ohos-attachment-diagnostic.diff",
+       "ohos-hap-native-libraries.diff",
 diff --git a/runtime/patches/series b/runtime/patches/series
-index b69808fe..db7caa9d 100644
+index 54d880943..c92b7305b 100644
 --- a/runtime/patches/series
 +++ b/runtime/patches/series
-@@ -196,3 +196,4 @@ ohos-piai-empty-models.diff
- ohos-mcp-start-close.diff
- ohos-jobs-active.diff
- ohos-piai-text-preabort.diff
+@@ -254,6 +254,9 @@ piai-interrupted-responses-usage.diff
+ piai-responses-completed-text-parts.diff
+ piai-anthropic-delta-input.diff
+ piai-openai-chat-cache-evidence.diff
++# DSMO: a fork of a long conversation is written in ~1 MB zstd frames.
 +dsmo-materialize-chunked.diff
++
+ # HarmonyOS-only overlays (pins.json targetSets.ohos), after the whole common chain.
+ ohos-attachment-publication.diff
+ ohos-attachment-diagnostic.diff
 -- 
 2.50.1 (Apple Git-155)
 

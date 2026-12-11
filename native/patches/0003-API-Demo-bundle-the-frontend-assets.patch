@@ -1,7 +1,7 @@
-From fa6c3b201bb26329370575cc42720eafbe488756 Mon Sep 17 00:00:00 2001
+From 36f06ba1ce8cc73e9e43b3e7906a9da583c8ee10 Mon Sep 17 00:00:00 2001
 From: API Demo <api-demo@users.noreply.github.com>
 Date: Wed, 18 Nov 2026 04:36:12 -0500
-Subject: [PATCH 03/12] API Demo: bundle the frontend assets
+Subject: [PATCH 03/15] API Demo: bundle the frontend assets
 
 assets/api_demo/ holds the built page (index.html and assets/); the apply
 script copies web/dist there.
@@ -10,11 +10,11 @@ script copies web/dist there.
  1 file changed, 4 insertions(+)
 
 diff --git a/app/pubspec.yaml b/app/pubspec.yaml
-index d690b2c0..83d94b97 100644
+index d9ffe0862..dc3a2259e 100644
 --- a/app/pubspec.yaml
 +++ b/app/pubspec.yaml
-@@ -164,6 +164,10 @@ flutter:
-     - assets/licenses/yaml-2.9.1-LICENSE.txt
+@@ -178,6 +178,10 @@ flutter:
+     - assets/licenses/kaykit-furniture-bits.txt
      # Phone layout for the embedded DSH Web (see lib/ui/web/web_view_page.dart).
      - assets/web/
 +    # API Demo: the bundled frontend (web/dist of the API Demo repo), served by
