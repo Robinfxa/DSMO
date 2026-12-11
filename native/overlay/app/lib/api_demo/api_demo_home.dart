@@ -467,9 +467,17 @@ class _ApiDemoHomeState extends ConsumerState<ApiDemoHome> with WidgetsBindingOb
         final origin = Uri.parse('${engine.scheme}://${engine.authority}');
         WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_open(('ssh', origin.toString()), origin, token)));
         body = _page();
+      case RelayDshWeb():
+        // Q5: relay hosts are not supported by this frontend (dsh-Go 1.8 opens DSH Web
+        // through a relay tunnel; the page doesn't use it yet).
+        _key = null;
+        body = _Notice(
+          title: '这个主机用不了 DSMO',
+          message: '经 DSH Remote 中转的主机还不能用 DSMO 的界面，请换成本机引擎或 SSH 主机。',
+          action: ('切换主机', () => _push(const RemoteScreen())),
+        );
       case NoDshWeb(:final reason):
         _key = null;
-        // Q5: relay hosts are not supported by this frontend.
         body = _Notice(title: '这个主机用不了 DSMO', message: reason, action: ('切换主机', () => _push(const RemoteScreen())));
     }
     return ChatAlertHost(
