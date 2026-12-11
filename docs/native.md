@@ -100,7 +100,8 @@ native/apply.sh <dsh-Go>      # git am --3way：小冲突会自动合并
 - **CRLF 文件**：上游有些文件是 Windows 换行（如 `root_gate.dart`），整个文件会显示成冲突。先转成 LF 打补丁、再转回 CRLF；`apply.sh` 用 `git am --keep-cr`，否则补丁里的 `\r` 被吃掉，打不上。
 - **0013 的 pins**：见上表 0013。
 - **测试替身**：0015 给 `RuntimeBridge.install` 加了 `force` 参数，上游新加的、重写 `install` 的测试替身也要跟着加。
-- overlay 编译不过的那次是 `shareLandingRoute` 改成了 `shareLandingRoutes`（新旧两个分享域名）。
+- overlay 编译不过的两处：`shareLandingRoute` 改成了 `shareLandingRoutes`（新旧两个分享域名）；`DshWebAccess` 多了 `RelayDshWeb`（经中转打开 DSH Web），DSMO 仍按 Q5 显示「这个主机用不了 DSMO」。
+- **Termux 只留最新版**：dsh-Go 在 `build-runtime.sh` 里钉的 `proot_5.1.107.104` 从 packages.termux.dev 下架了，dsh-Go 自己的构建有私有备份（`RUNTIME_INPUT_STORE_URL`），我们没有。`native/build-apk.sh` 在构建运行时前，从还留着旧版的镜像（阿里云、mwt）把缺的 .deb 预先放进 `runtime/.cache/termux/`，`build-runtime.sh` 照常按钉住的 sha256 校验。镜像也删了的话，只能等上游升 pin。
 
 ## 前端热更新（早期快速迭代用）
 

@@ -72,6 +72,26 @@ echo "→ check the DSMO Dart files compile"
 (cd app && flutter pub get --enforce-lockfile >/dev/null && flutter analyze --no-pub --no-fatal-infos lib/api_demo)
 
 echo "→ runtime ($rt)"
+# Termux keeps only the newest build of each package, so a .deb that dsh-Go pins in
+# build-runtime.sh can disappear from packages.termux.dev (proot 5.1.107.104 did, 2026-12);
+# dsh-Go's own builds fall back to their RUNTIME_INPUT_STORE_URL, which we don't have. Seed
+# runtime/.cache/termux from a mirror that still has it; build-runtime.sh checks the pinned
+# sha256 as usual and downloads again if the seeded file doesn't match.
+termux_arch=$([ "$abi" = arm64 ] && echo aarch64 || echo x86_64)
+mkdir -p runtime/.cache/termux
+grep -oE "\[[a-z0-9_.+-]+_${termux_arch}\.deb\]" runtime/build-runtime.sh | tr -d '[]' | while read -r deb; do
+  pkg="${deb%%_*}"; pool="${pkg:0:1}"; [[ "$pkg" != lib* ]] || pool="${pkg:0:4}"
+  path="pool/main/$pool/$pkg/$deb"
+  [ -f "runtime/.cache/termux/$deb" ] && continue
+  curl -fsI --retry 2 "https://packages.termux.dev/apt/termux-main/$path" >/dev/null 2>&1 && continue
+  for mirror in https://mirrors.aliyun.com/termux/termux-main https://mirror.mwt.me/termux/main; do
+    if curl -fsSL --retry 2 -o "runtime/.cache/termux/$deb" "$mirror/$path"; then
+      echo "  $deb: gone from packages.termux.dev, seeded from $mirror"
+      break
+    fi
+    rm -f "runtime/.cache/termux/$deb"
+  done
+done
 bash runtime/build-runtime.sh "$rt"
 
 echo "→ APK"
